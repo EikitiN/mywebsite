@@ -18,8 +18,8 @@ exclude_files = { #ルートからの相対パス
     "docs/2025/secret.pdf",     # 特定のPDFだけ除外
 }
 root = Path('./')
-output_file = root / Path('search-index.json')
-output_file_for_one_char = root / Path('search-index-one-char.json')
+output_file = root / Path('JSON/search-index.json')
+output_file_for_one_char = root / Path('JSON/search-index-one-char.json')
 #全体スケール
 scale = 1
 place_weight = { #位置別重み付け

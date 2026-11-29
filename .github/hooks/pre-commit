@@ -1,0 +1,15 @@
+#!/bin/sh
+
+echo "検索インデックス(JSON)を生成しています..."
+
+# Pythonスクリプトを実行（エラーが出たらコミットを中断する）
+python deploy/indexer.py
+if [ $? -ne 0 ]; then
+  echo "エラー: indexer.py の実行に失敗したためコミットを中断しました。"
+  exit 1
+fi
+
+# 生成されたJSONを今回のコミットに自動で追加する
+git add search-index.json search-index-one-char.json
+
+echo "JSONの生成とステージングが完了しました！"

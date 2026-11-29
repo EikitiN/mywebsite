@@ -18,10 +18,10 @@ const output_div = document.getElementById('output');
 //初期処理
 GoButton.disabled = true;
 async function getJson() {
-    const resp = await fetch('search-index.json');
+    const resp = await fetch('JSON/search-index.json');
     const data = await resp.json();
 
-    const resp2 = await fetch('search-index-one-char.json');
+    const resp2 = await fetch('JSON/search-index-one-char.json');
     const data2 = await resp2.json();
     return [data, data2];
 }
