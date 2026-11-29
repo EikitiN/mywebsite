@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" width="100" height="100">
+  <polygon points="6.6987,25 50,0 93.3013,25 93.3013,75 50,100 6.6987,75 12.5,71.6506 50,93.3013 87.5,71.6506 87.5,28.3493 50,6.6987 12.5,28.3493" fill="#1a1a1a"/>
+	<defs>
+		<polygon id="double_bond" points="13.7778,70.9129 50,91.8258 50,85.1271 19.5791,67.5635" fill="#1a1a1a"/>
+	</defs>
+	<use href="#double_bond" transform="rotate(0 50 50)" />
+	<use href="#double_bond" transform="rotate(120 50 50)" />
+	<use href="#double_bond" transform="rotate(240 50 50)" />
+	<polygon points="22.6633,50.6389 22.6633,56.4401 81,56.4401 81,50.6389" fill="#1a1a1a"/>
+	<polygon points="22.6633,49.3611 22.6633,43.5598 81,43.5598 81,49.3611" fill="#1a1a1a"/>
+</svg>
