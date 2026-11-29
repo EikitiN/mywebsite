@@ -4,6 +4,7 @@ import json
 import re
 import unicodedata
 from collections import Counter
+from pypdf import PdfReader
 
 #パラメーター
 exclude_dirs = []
@@ -201,7 +202,41 @@ def main():
                 "bigrams": [(x, place_weight["title"]*type_weight_calc(x)) for x in title_bigram] + [(x, place_weight["tags"]*type_weight_calc(x)) for x in tags_bigram] + [(x, place_weight["summary"]*type_weight_calc(x)) for x in summary_bigram] + [(x, place_weight["body"]*type_weight_calc(x)) for x in body_bigram]
             }
         )
-    #print(pre_results)
+    for pdf_file in root.rglob("*.pdf"):
+        if any(exclude_dir in pdf_file.parts for exclude_dir in exclude_dirs):
+            continue
+
+        print(f"Processing: {pdf_file}")
+        one_chars_in_page = set()
+        number_of_pages += 1
+        character_count = 0
+        set_of_2gram = set() #各ファイルでの出現2-gram一覧
+        reader = PdfReader(pdf_file)
+        content = "\n".join(page.extract_text() or "" for page in reader.pages)
+
+        pdf_bigram = make_2_gram(content)
+        one_chars_in_page.update(content)
+        character_count += len(pdf_bigram)
+
+        counters.update(set(pdf_bigram))
+        one_chars.update(one_chars_in_page)
+        '''
+        pre_bigrams[str(html_file)] = {
+            "title": [(x, place_weight["title"]*type_weight_calc(x)) for x in title_bigram],
+            "tags": [(x, place_weight["tags"]*type_weight_calc(x)) for x in tags_bigram],
+            "summary": [(x, place_weight["summary"]*type_weight_calc(x)) for x in summary_bigram],
+            "body": [(x, place_weight["body"]*type_weight_calc(x)) for x in body_bigram]
+        }
+        '''
+        pre_results.append(
+            {
+                "path": pdf_file.as_posix(),
+                "title": pdf_file.name,
+                "character_count": character_count,
+                "bigrams": [(x, place_weight["body"]*type_weight_calc(x)) for x in pdf_bigram]
+            }
+        )
+    print(pre_results)
 
     #それぞれの2gramに対応するIDEスコア
     IDEscores = {}

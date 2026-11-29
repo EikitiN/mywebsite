@@ -34,7 +34,7 @@ jobs:
 
       # 3. HTMLファイルの更新日時リスト（file-list.json）を生成するスクリプトを実行
       - name: Generate file list JSON
-        run: node generate-json.js
+        run: node deploy/generate-json.js
 
       # 4. GitHub Pages用の設定を行う
       - name: Setup Pages
