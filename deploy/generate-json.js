@@ -2,14 +2,14 @@ const fs = require('fs');
 const path = require('path');
 const { execSync } = require('child_process');
 
-const targetDir = path.join(__dirname); 
+const targetDir = path.join(__dirname, '..'); 
 const results = [];
 
 // ==========================================
 // 除外したいファイル名やフォルダ名のリスト
 // ==========================================
 const excludeFiles = ['footer.html', 'header.html', '0.html']; // ここに除外したいファイル名を追加できます
-const excludeDirs = ['.git', 'node_modules', '_templates', 'モデル', 'uesdr', '1_静的検索機能']; // 除外したいフォルダがある場合
+const excludeDirs = ['.git', 'node_modules', '_templates', 'モデル', 'uesdr', '1_静的検索機能', 'deploy']; // 除外したいフォルダがある場合
 
 function scanDir(dir) {
   const files = fs.readdirSync(dir);
@@ -36,7 +36,7 @@ function scanDir(dir) {
       // Gitの最終コミット日時を取得（取得できない場合はファイルの更新日時）
       let updatedAt;
       try {
-        const gitTime = execSync(`git log -1 --format=%cI -- "${relativePath}"`, { encoding: 'utf-8' }).trim();
+        const gitTime = execSync(`git log -1 --format=%cI -- "${relativePath}"`, {cwd: targetDir, encoding: 'utf-8' }).trim();
         updatedAt = gitTime ? new Date(gitTime).getTime() : stat.mtimeMs;
       } catch (e) {
         updatedAt = stat.mtimeMs;
