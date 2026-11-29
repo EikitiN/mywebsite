@@ -34,17 +34,13 @@ jobs:
         run: |
           python deploy/indexer.py
 
-      - name: 公開用ディレクトリにファイルをまとめる
-        run: |
-          mkdir -p _site
-          # 不要なフォルダ・ファイルを除外してすべて _site にコピー
-          rsync -av --exclude='_site' --exclude='.git' --exclude='.github' --exclude='deploy' ./ _site/
+      - name: Setup Pages
+        uses: actions/configure-pages@v4
 
-
-      - name: Pages 用アーティファクトのアップロード
+      - name: Upload artifact
         uses: actions/upload-pages-artifact@v3
         with:
-          path: "./_site"
+          path: '.'
 
   deploy:
     environment:
