@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <script async src="https://www.googletagmanager.com/gtm.js?id=GTM-5H5H7H3T"></script>
+    <script>
+        window.dataLayer = window.dataLayer || [];
+        function gtag(){dataLayer.push(arguments);}
+        gtag('js', new Date());
+    </script>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <link rel="icon" type="image/png" href="/mywebsite/root-files/favicon.png">
+    <link rel="stylesheet" href="/mywebsite/css/style.css">
+    <link rel="stylesheet" href="css/substyle.css">
+    <link rel="apple-touch-icon" href="/mywebsite/root-files/favicon.png">
+
+    <meta property="og:prefix" content="og: https://ogp.me/ns#">
+    <meta property="og:type" content="website">
+    <meta property="og:image" content="https://eikitin.github.io/mywebsite/root-files/placeholder-image.png">
+    <meta property="og:site_name" content="えいきちのウェブサイト">
+    <meta name="twitter:card" content="summary_large_image">
+    <meta name="twitter:site" content="@ussdr_uesdr">
+
+    <meta property="og:url" content="https://eikitin.github.io/mywebsite/WORKS/1_graph_paper">
+    <meta property="og:description" content="マス目を調節できるブラウザ版の原稿用紙です">
+    <meta property="og:title" content="可変原稿用紙">
+    <title>可変原稿用紙</title>
+    <script type="application/json" id="page-meta">
+        {
+            "summary": "マス目の数を任意に調整できる原稿用紙(ブラウザ)",
+            "category": "作品",
+            "tags": ["作品", "work", "works", "原稿用紙", "ブラウザ版", "文章", "文書"],
+            "created": "202612/11",
+            "top-title": "可変<wbr>原稿<wbr>用紙",
+            "back-category": "./"
+        }
+    </script>
+</head>
+<body>
+    <div id="header-container"></div>
+    <div class="main" id="main">
+        <p>マス目の数を自由に調整できます</p>
+        <div class="paper">
+            <div class="controls">
+                <div class="control-group">
+                <label for="colsInput">横マス:</label>
+                <input id="colsInput" type="number" min="1" max="40" value="20" />
+                </div>
+
+                <div class="control-group">
+                <label for="rowsInput">縦マス:</label>
+                <input id="rowsInput" type="number" min="1" max="40" value="15" />
+                </div>
+
+                <div class="control-group">
+                <label for="cellSizeInput">1マスの大きさ(px):</label>
+                <input id="cellSizeInput" type="number" min="18" max="64" value="32" />
+                </div>
+
+                <div class="control-group">
+                <label for="modeSelect">書き方:</label>
+                <select id="modeSelect">
+                    <option value="vertical" selected>縦書き</option>
+                    <option value="horizontal">横書き</option>
+                </select>
+                </div>
+
+                <div class="stats" id="statsText">0文字 / 1枚目（300マス/枚）</div>
+            </div>
+
+            <div class="editor-area">
+                <div class="editor-help">
+                上の欄でも、原稿用紙のマスをクリック（ドラッグ・Shift+クリックで範囲選択）でも入力・編集できます。マス選択中に Ctrl/Cmd + C / X / V も使えます。
+                </div>
+                <textarea id="textInput" placeholder="ここに文章を入力すると、原稿用紙に反映されます。マス数を超えると自動で2枚目以降が追加されます。"></textarea>
+            </div>
+
+            <div class="sheets-container" id="sheetsContainer"></div>
+            <input id="cellImeInput" type="text" aria-label="マス目入力" />
+        </div>
+    </div>
+    <div id="footer-container"></div>
+
+    <script src="/mywebsite/JavaScript/AllPages.js"></script>
+    <script src="js/paper.js"></script>
+</body>
+</html>

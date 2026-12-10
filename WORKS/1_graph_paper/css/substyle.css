@@ -1,0 +1,191 @@
+:root {
+    --cell-size: 32px;
+    --line-color: #d96b6b;
+    --border-color: #b84a4a;
+    --paper-bg: #fffdf8;
+    --page-bg: #eef0f3;
+    --select-bg: rgba(59, 130, 246, 0.22);
+    --active-outline: #2563eb;
+}
+
+* {
+    box-sizing: border-box;
+}
+
+div.paper {
+    margin: 0;
+    font-family: "Hiragino Mincho ProN", "Yu Mincho", "MS PMincho", serif;
+    background: var(--page-bg);
+    color: #222;
+}
+
+.controls {
+    position: sticky;
+    top: 0;
+    z-index: 10;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px 18px;
+    align-items: center;
+    padding: 12px 18px;
+    background: #ffffff;
+    border-bottom: 1px solid #d5d9e0;
+    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.05);
+    font-family: system-ui, -apple-system, sans-serif;
+    font-size: 14px;
+}
+
+.control-group {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+}
+
+.control-group input[type="number"] {
+    width: 68px;
+    padding: 4px 6px;
+    border: 1px solid #b8c0cc;
+    border-radius: 4px;
+    font-size: 14px;
+}
+
+.control-group select {
+    padding: 4px 8px;
+    border: 1px solid #b8c0cc;
+    border-radius: 4px;
+    font-size: 14px;
+    background: #fff;
+}
+
+.stats {
+    margin-left: auto;
+    font-weight: 600;
+    color: #444;
+}
+
+.editor-area {
+    max-width: 960px;
+    margin: 18px auto 0;
+    padding: 0 16px;
+}
+
+.editor-help {
+    font-family: system-ui, -apple-system, sans-serif;
+    font-size: 12px;
+    color: #555;
+    margin-bottom: 6px;
+}
+
+.editor-area textarea {
+    width: 100%;
+    height: 110px;
+    padding: 10px 12px;
+    border: 1px solid #b8c0cc;
+    border-radius: 6px;
+    font-size: 15px;
+    line-height: 1.6;
+    resize: vertical;
+    font-family: system-ui, -apple-system, sans-serif;
+}
+
+.sheets-container {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 28px;
+    padding: 24px 16px 60px;
+}
+
+.sheet-wrapper {
+    background: var(--paper-bg);
+    padding: 20px;
+    border: 2px solid var(--border-color);
+    box-shadow: 0 6px 18px rgba(0, 0, 0, 0.08);
+}
+
+.sheet-meta {
+    font-family: system-ui, sans-serif;
+    font-size: 12px;
+    color: var(--border-color);
+    margin-bottom: 8px;
+    text-align: right;
+}
+
+.grid {
+    display: grid;
+    border-top: 2px solid var(--border-color);
+    border-left: 2px solid var(--border-color);
+    border-right: 2px solid var(--border-color);
+    border-bottom: 2px solid var(--border-color);
+}
+
+.cell {
+    width: var(--cell-size);
+    height: var(--cell-size);
+    border-right: 1px solid var(--line-color);
+    border-bottom: 1px solid var(--line-color);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: calc(var(--cell-size) * 0.62);
+    user-select: none;
+    cursor: text;
+    position: relative;
+}
+
+.cell.selected {
+    background: var(--select-bg);
+}
+
+.cell.active {
+    outline: 2px solid var(--active-outline);
+    outline-offset: -2px;
+    z-index: 2;
+}
+
+.grid.vertical .cell {
+    writing-mode: vertical-rl;
+    text-orientation: upright;
+}
+
+.grid.horizontal .cell {
+    writing-mode: horizontal-tb;
+}
+
+/* マス目入力・IME用の不可視インプット */
+#cellImeInput {
+    position: fixed;
+    opacity: 0;
+    width: 1px;
+    height: 1px;
+    pointer-events: none;
+    top: 0;
+    left: 0;
+}
+
+@media print {
+    .controls,
+    .editor-area,
+    .sheet-meta,
+    #cellImeInput {
+    display: none;
+    }
+    body {
+    background: #fff;
+    }
+    .sheets-container {
+    padding: 0;
+    gap: 0;
+    }
+    .sheet-wrapper {
+    border: none;
+    box-shadow: none;
+    page-break-after: always;
+    }
+    .cell.selected,
+    .cell.active {
+    background: transparent;
+    outline: none;
+    }
+}
