@@ -9,3 +9,17 @@ p.search-other{
     color: #333;
     font-size: 11.5pt;
 }
+input{
+    height: auto;
+    width: 50%;
+    font-size: 12pt;
+}
+button#go{
+    padding: 1px 2px;
+    margin: 0;
+    margin-left: 5px;
+    background-color: #222;
+    color: #f2f3e8;
+    font-size: 11.5pt;
+    border: none;
+}
