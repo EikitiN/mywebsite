@@ -1,0 +1,2115 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+      <script async src="https://www.googletagmanager.com/gtm.js?id=GTM-5H5H7H3T"></script>
+    <script>
+        window.dataLayer = window.dataLayer || [];
+        function gtag(){dataLayer.push(arguments);}
+        gtag('js', new Date());
+    </script>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <link rel="icon" type="image/png" href="/mywebsite/root-files/favicon.png">
+    <link rel="apple-touch-icon" href="/mywebsite/root-files/favicon.png">
+
+    <meta property="og:prefix" content="og: https://ogp.me/ns#">
+    <meta property="og:type" content="website">
+    <meta property="og:image" content="https://eikitin.github.io/mywebsite/root-files/placeholder-image.png">
+    <meta property="og:site_name" content="えいきちのウェブサイト">
+    <meta name="twitter:card" content="summary_large_image">
+    <meta name="twitter:site" content="@ussdr_uesdr">
+
+    <meta property="og:url" content="https://eikitin.github.io/mywebsite/GAMES/1/">
+    <meta property="og:description" content="連打ゲーム">
+    <meta property="og:title" content="ビスケット微粉砕！！">
+    <script type="application/json" id="page-meta">
+        {
+            "summary": "叩いて、叩いて、叩いて。ビスケットを砕いてポケットの繊維の隙間から落とすゲーム",
+            "category": "ゲーム",
+            "tags": ["game", "ゲーム", "ビスケット", "クリック", "バカゲー", "インフレ"],
+            "created": "206/12/20",
+            "top-title": "ビスケット微粉砕！！",
+            "back-category": "./"
+        }
+    </script>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>ビスケット微粉砕！！</title>
+  <style>
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100dvh;
+      overflow: hidden;
+      background-color: #f2f3e8;
+      color: #1A1A1A;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, "Hiragino Kaku Gothic ProN", sans-serif;
+    }
+
+    /* 50倍以上跳ねたときの軽いフラッシュ */
+    .flash-layer {
+      position: fixed;
+      inset: 0;
+      background-color: rgba(255, 255, 238, 0.48);
+      pointer-events: none;
+      opacity: 0;
+      z-index: 30;
+      transition: opacity 0.14s ease-out;
+    }
+    .flash-layer.active {
+      opacity: 1;
+      transition: none;
+    }
+
+    /* 最上部：残り時間帯グラフ */
+    .time-bar-wrap {
+      position: relative;
+      width: 100%;
+      height: 22px;
+      background-color: #e2e4d4;
+      border-bottom: 2px solid #1A1A1A;
+      flex-shrink: 0;
+    }
+    .time-bar-fill {
+      height: 100%;
+      width: 100%;
+      background-color: #1A1A1A;
+    }
+    .time-bar-text {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 10px;
+      font-size: 12px;
+      font-weight: 800;
+      color: #9e2a2b;
+      text-shadow: 0 0 4px #f2f3e8, 0 0 4px #f2f3e8;
+      pointer-events: none;
+    }
+
+    /* メインコンテナ */
+    .app {
+      height: calc(100dvh - 22px);
+      max-width: 520px;
+      margin: 0 auto;
+      padding: 8px 12px 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .top-bar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      flex-shrink: 0;
+    }
+    .app-title {
+      font-size: 15px;
+      font-weight: 900;
+      color: #202020;
+      margin: 0;
+    }
+    .top-actions {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      min-width: 0;
+    }
+    .mindset-badge {
+      font-size: 11px;
+      font-weight: 800;
+      padding: 4px 8px;
+      border: 1.5px solid #202020;
+      background-color: #f7f8f0;
+      color: #1A1A1A;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .mindset-badge.hidden {
+      display: none;
+    }
+    button {
+      font-family: inherit;
+      font-weight: 800;
+      border: 2px solid #1A1A1A;
+      background-color: #f2f3e8;
+      color: #1A1A1A;
+      cursor: pointer;
+      touch-action: manipulation;
+    }
+    .btn-reset {
+      padding: 5px 12px;
+      font-size: 12px;
+      flex-shrink: 0;
+    }
+    button:active:not(:disabled) {
+      transform: translateY(1px);
+    }
+    button:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+    }
+
+    /* 縦並び数値HUD＋背景折れ線グラフ */
+    .hud-stack {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      flex-shrink: 0;
+    }
+    .hud-row {
+      position: relative;
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      gap: 8px;
+      padding: 7px 10px;
+      border: 1.5px solid #202020;
+      background-color: #f7f8f0;
+      overflow: hidden;
+    }
+    .hud-graph {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      display: block;
+      pointer-events: none;
+      z-index: 0;
+    }
+    .hud-name {
+      position: relative;
+      z-index: 1;
+      font-size: 11px;
+      font-weight: 800;
+      color: #333;
+      text-shadow: 0 0 4px rgba(247, 248, 240, 0.92);
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+    .hud-num {
+      position: relative;
+      z-index: 1;
+      font-size: 16px;
+      font-weight: 900;
+      font-variant-numeric: tabular-nums;
+      color: #1A1A1A;
+      text-shadow: 0 0 5px rgba(247, 248, 240, 0.94);
+      text-align: right;
+      word-break: break-all;
+      line-height: 1.15;
+      transform-origin: right center;
+      transition: transform 0.13s cubic-bezier(0.2, 1.4, 0.4, 1), color 0.13s ease;
+    }
+    .hud-num.pop-digit {
+      transform: scale(1.14);
+      color: #9e2a2b;
+    }
+
+    /* 残りビスケット数グラフ */
+    .frag-graph {
+      border: 1.5px solid #202020;
+      background-color: #f7f8f0;
+      padding: 6px 9px;
+      flex-shrink: 0;
+    }
+    .frag-graph-head {
+      display: flex;
+      justify-content: space-between;
+      font-size: 11px;
+      font-weight: 700;
+      margin-bottom: 4px;
+    }
+    .frag-bar-outer {
+      height: 12px;
+      border: 1.5px solid #1A1A1A;
+      background-color: #e6e8d8;
+      overflow: hidden;
+    }
+    .frag-bar-inner {
+      height: 100%;
+      width: 100%;
+      background-color: #1A1A1A;
+    }
+
+    /* 右カラム（パワー背景ゲージ＋ルーレット＋ジーパン風ポケット） */
+    .right-col {
+      --power-pct: 0%;
+      position: relative;
+      flex: 1;
+      min-height: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      padding: 8px;
+      border: 2px solid #1A1A1A;
+      border-radius: 14px;
+      background-color: #eceee0;
+      background-image: linear-gradient(
+        to top,
+        rgba(158, 42, 43, 0.24) 0%,
+        rgba(214, 164, 96, 0.22) var(--power-pct),
+        transparent var(--power-pct)
+      );
+      overflow: hidden;
+    }
+    .power-pct-tag {
+      position: absolute;
+      top: 6px;
+      left: 8px;
+      z-index: 6;
+      font-size: 11px;
+      font-weight: 900;
+      font-variant-numeric: tabular-nums;
+      padding: 2px 7px;
+      background-color: rgba(242, 243, 232, 0.92);
+      border: 1.5px solid #1A1A1A;
+      pointer-events: none;
+    }
+
+    /* ルーレット領域 */
+    .roulette-panel {
+      border: 2px solid #1A1A1A;
+      background-color: #f7f8f0;
+      padding: 8px 10px;
+      margin-top: 18px;
+      flex-shrink: 0;
+      z-index: 4;
+    }
+    .roulette-panel.hidden {
+      display: none;
+    }
+    .roulette-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 12px;
+      font-weight: 900;
+      margin-bottom: 6px;
+    }
+    .roulette-ends {
+      display: flex;
+      justify-content: space-between;
+      font-size: 13px;
+      font-weight: 900;
+      margin-bottom: 5px;
+    }
+    .end-low {
+      color: #202020;
+    }
+    .end-high {
+      color: #9e2a2b;
+    }
+    .roulette-track {
+      position: relative;
+      height: 24px;
+      background-color: #e6e8d8;
+      border: 2px solid #1A1A1A;
+      cursor: pointer;
+    }
+    .roulette-needle {
+      position: absolute;
+      top: -3px;
+      bottom: -3px;
+      width: 7px;
+      background-color: #9e2a2b;
+      transform: translateX(-50%);
+      left: 50%;
+      pointer-events: none;
+    }
+    .btn-confirm {
+      padding: 4px 12px;
+      font-size: 12px;
+      background-color: #1A1A1A;
+      color: #f2f3e8;
+    }
+
+    /* ジーパン（デニム）風ポケット：ルーレット中は不透明、確定後に透明度アップ */
+    .pocket-zone {
+      position: relative;
+      flex: 1;
+      min-height: 110px;
+      width: 100%;
+      border: 2.5px solid #1b283b;
+      border-radius: 10px 10px 34px 34px;
+      background:
+        repeating-linear-gradient(
+          45deg,
+          rgba(255, 255, 255, 0.05) 0px,
+          rgba(255, 255, 255, 0.05) 2px,
+          transparent 2px,
+          transparent 5px
+        ),
+        linear-gradient(165deg, #4b658a 0%, #374e70 60%, #2b3e5b 100%);
+      opacity: 1;
+      padding: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+      user-select: none;
+      touch-action: manipulation;
+      box-shadow: inset 0 12px 16px rgba(15, 23, 36, 0.28);
+      transition: opacity 0.3s ease, background 0.3s ease, box-shadow 0.3s ease;
+    }
+    .pocket-zone.roulette-selectable {
+      cursor: pointer;
+    }
+    .pocket-zone::before {
+      content: "";
+      position: absolute;
+      inset: 5px;
+      border: 1.5px dashed rgba(235, 196, 128, 0.65);
+      border-radius: 6px 6px 28px 28px;
+      pointer-events: none;
+      z-index: 2;
+    }
+    .pocket-zone::after {
+      content: "";
+      position: absolute;
+      top: 0;
+      left: 0;
+      right: 0;
+      height: 26px;
+      background: rgba(31, 45, 66, 0.28);
+      border-bottom: 2px dashed rgba(235, 196, 128, 0.72);
+      pointer-events: none;
+      z-index: 2;
+    }
+
+    .pocket-zone.translucent {
+      opacity: 0.74;
+      background:
+        repeating-linear-gradient(
+          45deg,
+          rgba(255, 255, 255, 0.08) 0px,
+          rgba(255, 255, 255, 0.08) 2px,
+          transparent 2px,
+          transparent 5px
+        ),
+        linear-gradient(165deg, rgba(96, 128, 173, 0.64) 0%, rgba(71, 100, 143, 0.56) 100%);
+      box-shadow:
+        inset 0 16px 18px rgba(27, 40, 59, 0.18),
+        inset 0 -8px 16px rgba(255, 255, 255, 0.25);
+    }
+    .pocket-zone * {
+      pointer-events: none;
+    }
+
+    .pocket-label-tr {
+      position: absolute;
+      top: 8px;
+      right: 10px;
+      font-size: 11px;
+      font-weight: 900;
+      font-variant-numeric: tabular-nums;
+      padding: 2px 7px;
+      background-color: rgba(242, 243, 232, 0.94);
+      border: 1.5px solid #202020;
+      z-index: 4;
+    }
+
+    .pocket-catchcopy {
+      position: absolute;
+      bottom: 8px;
+      left: 50%;
+      transform: translateX(-50%);
+      font-size: 11px;
+      font-weight: 900;
+      color: #f7f8f0;
+      text-shadow: 0 1px 3px rgba(15, 23, 36, 0.85), 0 0 6px rgba(15, 23, 36, 0.65);
+      white-space: nowrap;
+      z-index: 4;
+    }
+
+    .biscuit-canvas {
+      width: 100%;
+      height: 100%;
+      display: block;
+      transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.28s ease;
+      z-index: 1;
+    }
+    .biscuit-canvas.entering-pocket {
+      transform: scale(0.66) translateY(22px);
+      opacity: 0.72;
+    }
+    .pocket-zone.is-hit .biscuit-canvas {
+      transform: scale(0.96);
+    }
+
+    /* モーダル共通（Cookie同意・リザルト） */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background-color: rgba(26, 26, 26, 0.65);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      z-index: 20;
+    }
+    .modal-backdrop.hidden {
+      display: none;
+    }
+    .modal-card {
+      width: 100%;
+      max-width: 440px;
+      background-color: #f2f3e8;
+      border: 2.5px solid #1A1A1A;
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 11px;
+    }
+    .cookie-icon-row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .cookie-emblem {
+      width: 36px;
+      height: 36px;
+      border-radius: 10px;
+      background-color: #d6a460;
+      border: 2px solid #5c3a16;
+      box-shadow: inset 0 0 0 3px #c48d46;
+      flex-shrink: 0;
+      position: relative;
+    }
+    .cookie-emblem::after {
+      content: "••";
+      position: absolute;
+      inset: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 11px;
+      color: #5c3a16;
+      letter-spacing: 2px;
+    }
+    .cookie-copy {
+      margin: 0;
+      font-size: 13px;
+      font-weight: 800;
+      line-height: 1.55;
+      color: #1A1A1A;
+    }
+    .cookie-actions {
+      display: flex;
+      gap: 8px;
+    }
+    .btn-agree {
+      flex: 1;
+      padding: 10px 12px;
+      font-size: 13px;
+      background-color: #1A1A1A;
+      color: #f2f3e8;
+    }
+    .btn-decline {
+      flex: 1;
+      padding: 10px 12px;
+      font-size: 13px;
+      background-color: #f2f3e8;
+      color: #1A1A1A;
+    }
+
+    .result-heading {
+      font-size: 16px;
+      font-weight: 900;
+      margin: 0;
+      color: #1A1A1A;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+    .result-heading-right {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-shrink: 0;
+    }
+    .new-record-tag {
+      font-size: 11px;
+      padding: 2px 7px;
+      background-color: #9e2a2b;
+      color: #f2f3e8;
+      border: 1px solid #1A1A1A;
+    }
+    .new-record-tag.hidden {
+      display: none;
+    }
+    .home-link-btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 30px;
+      height: 30px;
+      border: 2px solid #1A1A1A;
+      background-color: #f7f8f0;
+      color: #1A1A1A;
+      text-decoration: none;
+      flex-shrink: 0;
+    }
+    .home-link-btn:active {
+      transform: translateY(1px);
+    }
+    .result-list {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .result-item {
+      position: relative;
+      border: 1.5px solid #202020;
+      background-color: #f7f8f0;
+      padding: 7px 10px;
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      gap: 8px;
+      overflow: hidden;
+    }
+    .result-item.hidden {
+      display: none;
+    }
+    .result-graph {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      display: block;
+      pointer-events: none;
+      z-index: 0;
+    }
+    .result-label {
+      position: relative;
+      z-index: 1;
+      font-size: 11px;
+      font-weight: 800;
+      color: #333;
+      text-shadow: 0 0 4px rgba(247, 248, 240, 0.92);
+      flex-shrink: 0;
+    }
+    .result-value {
+      position: relative;
+      z-index: 1;
+      font-size: 15px;
+      font-weight: 900;
+      font-variant-numeric: tabular-nums;
+      text-shadow: 0 0 5px rgba(247, 248, 240, 0.94);
+      text-align: right;
+      word-break: break-all;
+      transform-origin: right center;
+      transition: transform 0.13s cubic-bezier(0.2, 1.4, 0.4, 1), color 0.13s ease;
+    }
+    .result-value.pop-digit {
+      transform: scale(1.14);
+      color: #9e2a2b;
+    }
+    .result-actions {
+      display: flex;
+      gap: 8px;
+      margin-top: 4px;
+    }
+    .btn-x {
+      flex: 1;
+      padding: 10px 12px;
+      font-size: 13px;
+      background-color: #1A1A1A;
+      color: #f2f3e8;
+    }
+    .btn-retry {
+      flex: 1;
+      padding: 10px 12px;
+      font-size: 13px;
+      background-color: #f2f3e8;
+      color: #1A1A1A;
+    }
+
+    /* 横長画面（ランドスケープ＆幅広）専用UI配置 */
+    @media (orientation: landscape) and (min-width: 680px) {
+      .app {
+        max-width: 1040px;
+        display: grid;
+        grid-template-columns: 1fr 1.15fr;
+        grid-template-rows: auto 1fr;
+        gap: 10px 16px;
+        align-items: stretch;
+      }
+      .top-bar {
+        grid-column: 1 / -1;
+      }
+      .left-col {
+        display: flex;
+        flex-direction: column;
+        justify-content: space-between;
+        gap: 8px;
+        min-height: 0;
+      }
+      .hud-num {
+        font-size: 19px;
+      }
+      .right-col {
+        height: 100%;
+        min-height: 0;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="flash-layer" id="flashLayer"></div>
+
+  <div class="time-bar-wrap">
+    <div class="time-bar-fill" id="timeBarFill"></div>
+    <div class="time-bar-text">
+      <span>残り時間</span>
+      <span id="remainText">30.00s</span>
+    </div>
+  </div>
+
+  <div class="app">
+    <div class="top-bar">
+      <h1 class="app-title">ビスケット微粉砕！！</h1>
+      <div class="top-actions">
+        <span class="mindset-badge hidden" id="mindsetBadge"></span>
+        <button class="btn-reset" id="resetBtn" type="button">リセット</button>
+      </div>
+    </div>
+
+    <div class="left-col">
+      <div class="hud-stack">
+        <div class="hud-row">
+          <canvas class="hud-graph" id="scoreGraph" width="360" height="44" aria-hidden="true"></canvas>
+          <span class="hud-name">現在のスコア</span>
+          <span class="hud-num" id="scoreVal">0</span>
+        </div>
+        <div class="hud-row">
+          <canvas class="hud-graph" id="numGraph" width="360" height="44" aria-hidden="true"></canvas>
+          <span class="hud-name">ビスケット総数</span>
+          <span class="hud-num" id="numVal">1</span>
+        </div>
+        <div class="hud-row">
+          <canvas class="hud-graph" id="remainGraph" width="360" height="44" aria-hidden="true"></canvas>
+          <span class="hud-name">残りビスケット数</span>
+          <span class="hud-num" id="remainPieceVal">1</span>
+        </div>
+      </div>
+
+      <div class="frag-graph">
+        <div class="frag-graph-head">
+          <span>残りビスケット数（対歴代最大）</span>
+          <span id="fragPctText">100.0%</span>
+        </div>
+        <div class="frag-bar-outer">
+          <div class="frag-bar-inner" id="fragBarInner"></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="right-col" id="rightCol">
+      <div class="power-pct-tag" id="powerPctTag">0.00%</div>
+
+      <div class="roulette-panel" id="roulettePanel">
+        <div class="roulette-header">
+          <span>精神状態ルーレット</span>
+          <button class="btn-confirm" id="confirmRouletteBtn" type="button">これでいく</button>
+        </div>
+        <div class="roulette-ends">
+          <span class="end-low">自己卑下</span>
+          <span class="end-high">自信過剰</span>
+        </div>
+        <div class="roulette-track" id="rouletteTrack">
+          <div class="roulette-needle" id="rouletteNeedle"></div>
+        </div>
+      </div>
+
+      <button class="pocket-zone roulette-selectable" id="biscuitAreaBtn" type="button">
+        <span class="pocket-label-tr" id="clickCountBadge">0 HITS</span>
+        <canvas class="biscuit-canvas" id="biscuitCanvas" width="320" height="320" aria-hidden="true"></canvas>
+        <span class="pocket-catchcopy" id="pocketStatus">布目って、㎛オーダーなんだよ</span>
+      </button>
+    </div>
+  </div>
+
+  <!-- Cookie同意モーダル -->
+  <div class="modal-backdrop hidden" id="cookieModal">
+    <div class="modal-card">
+      <div class="cookie-icon-row">
+        <div class="cookie-emblem" aria-hidden="true"></div>
+        <p class="cookie-copy">ポケットの中にはCookieが一つ、同意をすれば、自己べが見れる</p>
+      </div>
+      <div class="cookie-actions">
+        <button class="btn-agree" id="agreeCookieBtn" type="button">同意する</button>
+        <button class="btn-decline" id="declineCookieBtn" type="button">しない</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- リザルトモーダル -->
+  <div class="modal-backdrop hidden" id="resultModal">
+    <div class="modal-card">
+      <h2 class="result-heading">
+        <span id="resultHeading">結果</span>
+        <span class="result-heading-right">
+          <span class="new-record-tag hidden" id="newRecordTag">NEW BEST!</span>
+          <a class="home-link-btn" href="../index.html" aria-label="ホームへ戻る" title="ホームへ戻る">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M3 10.5L12 3l9 7.5" />
+              <path d="M5 9.5V20h5v-6h4v6h5V9.5" />
+            </svg>
+          </a>
+        </span>
+      </h2>
+      <div class="result-list">
+        <div class="result-item">
+          <span class="result-label">叩いた回数</span>
+          <span class="result-value" id="resClicks">0 回</span>
+        </div>
+        <div class="result-item">
+          <canvas class="result-graph" id="resRemainGraph" width="380" height="38" aria-hidden="true"></canvas>
+          <span class="result-label">残ってしまったビスケットの数</span>
+          <span class="result-value" id="resRemainPiece">0</span>
+        </div>
+        <div class="result-item hidden" id="resRemainMassRow">
+          <span class="result-label">残ってしまった質量の割合</span>
+          <span class="result-value" id="resRemainMassPct">0.000000%</span>
+        </div>
+        <div class="result-item">
+          <canvas class="result-graph" id="resScoreGraph" width="380" height="38" aria-hidden="true"></canvas>
+          <span class="result-label">スコア</span>
+          <span class="result-value" id="resScore">0</span>
+        </div>
+        <div class="result-item">
+          <canvas class="result-graph" id="resNumGraph" width="380" height="38" aria-hidden="true"></canvas>
+          <span class="result-label">ビスケット総数</span>
+          <span class="result-value" id="resNum">1</span>
+        </div>
+        <div class="result-item hidden" id="resBestRow">
+          <span class="result-label">自己ベスト</span>
+          <span class="result-value" id="resBestScore">0</span>
+        </div>
+        <div class="result-item">
+          <span class="result-label">自信レベル</span>
+          <span class="result-value" id="resConfidence">50%</span>
+        </div>
+      </div>
+      <div class="result-actions">
+        <button class="btn-x" id="shareXBtn" type="button" disabled>Xに投稿</button>
+        <button class="btn-retry" id="retryBtn" type="button" disabled>もう一度挑戦</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const LEVELS = 17; // k = 0..16
+    const T_MIN = 5;
+    const T_MAX = 50000;
+    const ROULETTE_SPEED_U_PER_SEC = 2.35;
+    const MAX_MASS_NUM = 2 ** 48;
+    const MAX_MASS_BI = 1n << 48n;
+
+    const POCKET_COOKIE_NAME = "pocket_biscuit_cookie";
+    const COOKIE_MAX_AGE = 60 * 60 * 24 * 365;
+
+    const MAX_SHARDS_PER_LEVEL = 60;
+    const MAX_TOTAL_SHARDS = 450;
+    const MAX_FADE_DROPS = 240;
+
+    let cookieConsented = false;
+    let bestScoreBI = 0n;
+    let isNewBestThisRound = false;
+
+    // phase: "roulette" | "entering" | "pocket_ready" | "playing" | "finished"
+    let phase = "roulette";
+    let initialDurationMs = 30000;
+    let remainingMs = 30000;
+    let elapsedPlayingMs = 0;
+    let lastTickTime = null;
+    let graphSampleAccumMs = 0;
+
+    let rouletteU = 0.5;
+    let rouletteDir = 1;
+    let lockedRouletteU = 0.5;
+    let tHalfLife = uToT(0.5);
+
+    // 真のゲーム状態
+    let count = Array(LEVELS).fill(0);
+    count[16] = 1;
+
+    let mass = 0;
+    let fallenMassBI = 0n;
+    let lastSmashed = 0;
+    let power = 0;
+    let num = 1;
+    let remainpiece = 1;
+    let maxRemainPiece = 1;
+    let clickcount = 0;
+    let pointerClickCount = 0;
+    let spaceClickCount = 0;
+
+    // 表示用の追従カウンタ
+    let dispScoreBI = 0n;
+    let dispNumBI = 1n;
+    let dispRemainBI = 1n;
+    let dispBestBI = 0n;
+
+    // 時系列グラフ履歴（リセット・再挑戦・再読込まで全点を保持）
+    const scoreHistory = [];
+    const numHistory = [];
+    const remainHistory = [];
+    let scoreGraphPeak = 1;
+    let numGraphPeak = 1;
+    let remainGraphPeak = 1;
+    let scoreIntervalPeak = 0;
+    let numIntervalPeak = 0;
+    let remainIntervalPeak = 0;
+
+    // 桁数変化のトラッキング
+    let prevDigitsScore = 1;
+    let prevDigitsNum = 1;
+    let prevDigitsRemain = 1;
+    let prevDigitsResScore = 1;
+    let prevDigitsResNum = 1;
+    let prevDigitsResRemain = 1;
+    let prevDigitsResBest = 1;
+    const popTimers = new Map();
+
+    // キャンバス上の破片ビジュアル管理
+    const shardPools = Array.from({ length: LEVELS }, () => []);
+    const fadeDrops = [];
+    let shardsDirty = true;
+    let scatterImpulse = 0;
+    let hitVisualUntil = 0;
+    let flashUntil = 0;
+    let resultUnlockTimer = null;
+
+    // Web Audio 効果音
+    let audioCtx = null;
+    let noiseBuffer = null;
+    let lastCrackAudioAt = 0;
+
+    function ensureAudioContext() {
+      if (!audioCtx) {
+        const AC = window.AudioContext || window.webkitAudioContext;
+        if (!AC) return null;
+        audioCtx = new AC();
+      }
+      if (audioCtx.state === "suspended") {
+        audioCtx.resume().catch(() => {});
+      }
+      if (!noiseBuffer && audioCtx) {
+        const length = Math.floor(audioCtx.sampleRate * 0.08);
+        const buf = audioCtx.createBuffer(1, length, audioCtx.sampleRate);
+        const data = buf.getChannelData(0);
+        for (let i = 0; i < length; i++) {
+          data[i] = (Math.random() * 2 - 1) * Math.exp(-i / (length * 0.25));
+        }
+        noiseBuffer = buf;
+      }
+      return audioCtx;
+    }
+
+    function playBiscuitCrackSound(nowMs) {
+      if (nowMs - lastCrackAudioAt < 28) return;
+      lastCrackAudioAt = nowMs;
+      const ctx = ensureAudioContext();
+      if (!ctx || !noiseBuffer) return;
+
+      const t = ctx.currentTime;
+      const src = ctx.createBufferSource();
+      src.buffer = noiseBuffer;
+      src.playbackRate.value = 0.9 + Math.random() * 0.35;
+
+      const bp = ctx.createBiquadFilter();
+      bp.type = "bandpass";
+      bp.frequency.setValueAtTime(1900 + Math.random() * 900, t);
+      bp.Q.setValueAtTime(1.8, t);
+
+      const gain = ctx.createGain();
+      gain.gain.setValueAtTime(0.001, t);
+      gain.gain.linearRampToValueAtTime(0.35, t + 0.003);
+      gain.gain.exponentialRampToValueAtTime(0.0008, t + 0.055);
+
+      src.connect(bp);
+      bp.connect(gain);
+      gain.connect(ctx.destination);
+      src.start(t);
+      src.stop(t + 0.065);
+    }
+
+    function playSurgeDenSound() {
+      const ctx = ensureAudioContext();
+      if (!ctx) return;
+
+      const t = ctx.currentTime;
+      const osc = ctx.createOscillator();
+      const sub = ctx.createOscillator();
+      const gain = ctx.createGain();
+
+      osc.type = "triangle";
+      osc.frequency.setValueAtTime(155, t);
+      osc.frequency.exponentialRampToValueAtTime(92, t + 0.24);
+
+      sub.type = "sine";
+      sub.frequency.setValueAtTime(78, t);
+      sub.frequency.exponentialRampToValueAtTime(54, t + 0.26);
+
+      gain.gain.setValueAtTime(0.001, t);
+      gain.gain.linearRampToValueAtTime(0.2, t + 0.01);
+      gain.gain.exponentialRampToValueAtTime(0.0008, t + 0.28);
+
+      osc.connect(gain);
+      sub.connect(gain);
+      gain.connect(ctx.destination);
+
+      osc.start(t);
+      sub.start(t);
+      osc.stop(t + 0.3);
+      sub.stop(t + 0.3);
+    }
+
+    const flashLayer = document.getElementById("flashLayer");
+    const timeBarFill = document.getElementById("timeBarFill");
+    const remainText = document.getElementById("remainText");
+    const resetBtn = document.getElementById("resetBtn");
+    const mindsetBadge = document.getElementById("mindsetBadge");
+
+    const scoreVal = document.getElementById("scoreVal");
+    const numVal = document.getElementById("numVal");
+    const remainPieceVal = document.getElementById("remainPieceVal");
+    const scoreGraph = document.getElementById("scoreGraph");
+    const numGraph = document.getElementById("numGraph");
+    const remainGraph = document.getElementById("remainGraph");
+    const scoreGraphCtx = scoreGraph.getContext("2d");
+    const numGraphCtx = numGraph.getContext("2d");
+    const remainGraphCtx = remainGraph.getContext("2d");
+
+    const resScoreGraph = document.getElementById("resScoreGraph");
+    const resNumGraph = document.getElementById("resNumGraph");
+    const resRemainGraph = document.getElementById("resRemainGraph");
+    const resScoreGraphCtx = resScoreGraph.getContext("2d");
+    const resNumGraphCtx = resNumGraph.getContext("2d");
+    const resRemainGraphCtx = resRemainGraph.getContext("2d");
+
+    const fragPctText = document.getElementById("fragPctText");
+    const fragBarInner = document.getElementById("fragBarInner");
+
+    const rightCol = document.getElementById("rightCol");
+    const powerPctTag = document.getElementById("powerPctTag");
+    const roulettePanel = document.getElementById("roulettePanel");
+    const confirmRouletteBtn = document.getElementById("confirmRouletteBtn");
+    const rouletteTrack = document.getElementById("rouletteTrack");
+    const rouletteNeedle = document.getElementById("rouletteNeedle");
+
+    const biscuitAreaBtn = document.getElementById("biscuitAreaBtn");
+    const clickCountBadge = document.getElementById("clickCountBadge");
+    const biscuitCanvas = document.getElementById("biscuitCanvas");
+    const biscuitCtx = biscuitCanvas.getContext("2d");
+    const pocketStatus = document.getElementById("pocketStatus");
+
+    const cookieModal = document.getElementById("cookieModal");
+    const agreeCookieBtn = document.getElementById("agreeCookieBtn");
+    const declineCookieBtn = document.getElementById("declineCookieBtn");
+
+    const resultModal = document.getElementById("resultModal");
+    const resultHeading = document.getElementById("resultHeading");
+    const newRecordTag = document.getElementById("newRecordTag");
+    const resClicks = document.getElementById("resClicks");
+    const resRemainPiece = document.getElementById("resRemainPiece");
+    const resRemainMassRow = document.getElementById("resRemainMassRow");
+    const resRemainMassPct = document.getElementById("resRemainMassPct");
+    const resScore = document.getElementById("resScore");
+    const resNum = document.getElementById("resNum");
+    const resBestRow = document.getElementById("resBestRow");
+    const resBestScore = document.getElementById("resBestScore");
+    const resConfidence = document.getElementById("resConfidence");
+    const shareXBtn = document.getElementById("shareXBtn");
+    const retryBtn = document.getElementById("retryBtn");
+
+    function readPocketCookie() {
+      try {
+        const parts = document.cookie ? document.cookie.split("; ") : [];
+        for (const p of parts) {
+          const idx = p.indexOf("=");
+          if (idx === -1) continue;
+          const k = p.slice(0, idx);
+          if (k === POCKET_COOKIE_NAME) {
+            const rawVal = decodeURIComponent(p.slice(idx + 1));
+            const consented = rawVal.includes("c=1");
+            const m = rawVal.match(/b=(\d+)/);
+            const best = m ? BigInt(m[1]) : 0n;
+            return { consented, best };
+          }
+        }
+      } catch (_) {}
+      return { consented: false, best: 0n };
+    }
+
+    function writePocketCookie(consented, best) {
+      if (!consented) return;
+      const safeBest = best > 0n ? best.toString() : "0";
+      const val = encodeURIComponent(`c=1|b=${safeBest}`);
+      try {
+        document.cookie = `${POCKET_COOKIE_NAME}=${val}; max-age=${COOKIE_MAX_AGE}; path=/; SameSite=Lax`;
+      } catch (_) {}
+    }
+
+    function clearPocketCookie() {
+      try {
+        document.cookie = `${POCKET_COOKIE_NAME}=; max-age=0; path=/; SameSite=Lax`;
+      } catch (_) {}
+    }
+
+    function handleQueryReset() {
+      const params = new URLSearchParams(window.location.search);
+      if (params.has("reset")) {
+        clearPocketCookie();
+        cookieConsented = false;
+        bestScoreBI = 0n;
+        dispBestBI = 0n;
+        if (window.history && window.history.replaceState) {
+          const cleanUrl = window.location.pathname + window.location.hash;
+          window.history.replaceState(null, "", cleanUrl);
+        }
+      }
+    }
+
+    function uToT(u) {
+      const clamped = Math.max(0, Math.min(1, u));
+      return T_MIN * ((T_MAX / T_MIN) ** clamped);
+    }
+
+    function uToDurationMs(u) {
+      const clamped = Math.max(0, Math.min(1, u));
+      return Math.round((45 - 30 * clamped) * 1000);
+    }
+
+    function getConfidenceLevelText(u = lockedRouletteU) {
+      const pct = Math.round(u * 100);
+      const prefix = pointerClickCount < spaceClickCount ? "└ν." : "Lv.";
+      if (pct <= 15) return `${prefix}${pct}%（超・自己卑下）`;
+      if (pct <= 40) return `${prefix}${pct}%（やや自己卑下）`;
+      if (pct < 60) return `${prefix}${pct}%（平常心）`;
+      if (pct < 85) return `${prefix}${pct}%（やや自信過剰）`;
+      return `${prefix}${pct}%（極・自信過剰）`;
+    }
+
+    function getBiggestK() {
+      for (let k = 16; k >= 0; k--) {
+        if (count[k] > 0) return k;
+      }
+      return 0;
+    }
+
+    function getPowerPercent(nowMs) {
+      if (remainpiece <= 0) return 100;
+      let effectivePower = power;
+      if (phase === "playing" && lastSmashed > 0 && nowMs > lastSmashed) {
+        const elapsed = nowMs - lastSmashed;
+        const decay = 2 ** ((-elapsed) / tHalfLife);
+        effectivePower = Math.floor(power * decay);
+      }
+      const bk = getBiggestK();
+      const unitPower = 2 ** bk;
+      if (unitPower <= 0) return 100;
+      const pct = (effectivePower / unitPower) * 100;
+      if (!Number.isFinite(pct)) return 9999.99;
+      return Math.max(0, pct);
+    }
+
+    function toBigIntSafe(val) {
+      if (typeof val === "bigint") return val;
+      if (!Number.isFinite(val)) return 0n;
+      const floored = Math.floor(val);
+      if (Math.abs(floored) <= Number.MAX_SAFE_INTEGER) {
+        return BigInt(floored);
+      }
+      return BigInt(floored.toLocaleString("fullwide", { useGrouping: false }));
+    }
+
+    function bigIntToGraphNumber(bi) {
+      if (bi <= 0n) return 0;
+      const s = bi.toString();
+      if (s.length <= 15) return Number(bi);
+      const head = Number(s.slice(0, 15));
+      return head * (10 ** (s.length - 15));
+    }
+
+    function formatBigIntComma(bi) {
+      const neg = bi < 0n ? "-" : "";
+      const digits = (bi < 0n ? -bi : bi).toString();
+      return neg + digits.replace(/\B(?=(\d{3})+(?!\d))/g, ",");
+    }
+
+    function countDigitsBI(bi) {
+      const absBI = bi < 0n ? -bi : bi;
+      return absBI.toString().length;
+    }
+
+    function triggerDigitPop(el) {
+      el.classList.remove("pop-digit");
+      void el.offsetWidth;
+      el.classList.add("pop-digit");
+      const prevTimer = popTimers.get(el);
+      if (prevTimer) clearTimeout(prevTimer);
+      const timer = setTimeout(() => {
+        el.classList.remove("pop-digit");
+      }, 130);
+      popTimers.set(el, timer);
+    }
+
+    function updateDigitTextWithPop(el, bi, prevDigitsRefSetter, getPrevDigits) {
+      const d = countDigitsBI(bi);
+      const prevD = getPrevDigits();
+      if (d > prevD) {
+        triggerDigitPop(el);
+      }
+      prevDigitsRefSetter(d);
+      el.textContent = formatBigIntComma(bi);
+    }
+
+    function calcTargetScoreBI() {
+      const ratio = num / MAX_MASS_NUM;
+      const numBI = toBigIntSafe(num);
+      const clickBI = BigInt(clickcount);
+      if (ratio >= 1 || !Number.isFinite(ratio)) {
+        return clickBI * numBI * 999999999999999n;
+      }
+      const denom = 1 - ratio;
+      if (denom <= 0) return 0n;
+      const mult = (1 / (denom ** 2)) - 1;
+      const SCALE = 1000000000000n;
+      const scaledMultBI = toBigIntSafe(Math.round(mult * 1e12));
+      return (scaledMultBI * clickBI * numBI) / SCALE;
+    }
+
+    function stepReadableRollBI(currentBI, targetBI, dtSec) {
+      if (currentBI === targetBI) {
+        return { displayBI: targetBI, nextBI: targetBI };
+      }
+
+      const diff = targetBI - currentBI;
+      const isUp = diff > 0n;
+      const absDiff = isUp ? diff : -diff;
+
+      const base = currentBI > 10n ? currentBI : 10n;
+      const stepScale = BigInt(Math.max(1, Math.round(2100 * dtSec)));
+      let maxStep = (base * stepScale) / 1000n;
+      if (maxStep < 1n) maxStep = 1n;
+
+      const digitsCurrent = currentBI > 0n ? currentBI.toString().length : 1;
+      const digitsTarget = targetBI > 0n ? targetBI.toString().length : 1;
+      if (digitsTarget - digitsCurrent >= 3) {
+        maxStep *= BigInt(digitsTarget - digitsCurrent);
+      }
+
+      const step = absDiff < maxStep ? absDiff : maxStep;
+      const nextBI = isUp ? currentBI + step : currentBI - step;
+
+      let displayBI = nextBI;
+      if (absDiff > 9n && nextBI > 20n) {
+        const spinRange = step > 999n ? 999n : (step > 9n ? step / 2n : 9n);
+        const jitter = BigInt(Math.floor(Math.random() * Number(spinRange)));
+        displayBI = isUp ? nextBI - jitter : nextBI + jitter;
+        if (displayBI < 0n) displayBI = 0n;
+      }
+
+      return { displayBI, nextBI };
+    }
+
+    // shift() で古い点を削除せず、リセット・再挑戦・再読込まで全履歴を保持する
+    function recordHistorySample(history, val, intervalPeak, currentPeak, forceCommit) {
+      const denom = initialDurationMs > 0 ? initialDurationMs : 30000;
+      const elapsedRatio = Math.max(0, Math.min(1, elapsedPlayingMs / denom));
+      const safeVal = Number.isFinite(val) && val > 0 ? val : 0;
+      const nextIntervalPeak = safeVal > intervalPeak ? safeVal : intervalPeak;
+      const nextPeak = nextIntervalPeak > currentPeak ? nextIntervalPeak : currentPeak;
+
+      if (forceCommit) {
+        if (nextIntervalPeak > safeVal && history.length > 0) {
+          const prevRatio = history[history.length - 1].tRatio;
+          const midRatio = Math.max(prevRatio, Math.min(elapsedRatio, (prevRatio + elapsedRatio) * 0.5));
+          history.push({ tRatio: midRatio, val: nextIntervalPeak });
+        }
+        history.push({ tRatio: elapsedRatio, val: safeVal });
+        return { peak: nextPeak, intervalPeak: 0 };
+      }
+
+      return { peak: nextPeak, intervalPeak: nextIntervalPeak };
+    }
+
+    function drawAreaLineGraph(ctx, history, peak) {
+      const w = ctx.canvas.width;
+      const h = ctx.canvas.height;
+      ctx.clearRect(0, 0, w, h);
+
+      if (history.length < 2) return;
+
+      let maxInHistory = 0;
+      for (let i = 0; i < history.length; i++) {
+        if (history[i].val > maxInHistory) maxInHistory = history[i].val;
+      }
+      const effectivePeak = Math.max(peak, maxInHistory);
+      if (effectivePeak <= 0) return;
+
+      const topPad = 4;
+      const bottomPad = 2;
+      const plotH = Math.max(4, h - topPad - bottomPad);
+
+      ctx.beginPath();
+      for (let i = 0; i < history.length; i++) {
+        const pt = history[i];
+        const x = pt.tRatio * w;
+        const normY = Math.max(0, Math.min(1, pt.val / effectivePeak));
+        const y = topPad + (1 - normY) * plotH;
+        if (i === 0) ctx.moveTo(x, y);
+        else ctx.lineTo(x, y);
+      }
+
+      ctx.strokeStyle = "#9e2a2b";
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
+
+      const lastPt = history[history.length - 1];
+      const firstPt = history[0];
+      ctx.lineTo(lastPt.tRatio * w, h);
+      ctx.lineTo(firstPt.tRatio * w, h);
+      ctx.closePath();
+      ctx.fillStyle = "rgba(158, 42, 43, 0.16)";
+      ctx.fill();
+    }
+
+    function redrawAllGraphs() {
+      drawAreaLineGraph(scoreGraphCtx, scoreHistory, scoreGraphPeak);
+      drawAreaLineGraph(numGraphCtx, numHistory, numGraphPeak);
+      drawAreaLineGraph(remainGraphCtx, remainHistory, remainGraphPeak);
+      drawAreaLineGraph(resScoreGraphCtx, scoreHistory, scoreGraphPeak);
+      drawAreaLineGraph(resNumGraphCtx, numHistory, numGraphPeak);
+      drawAreaLineGraph(resRemainGraphCtx, remainHistory, remainGraphPeak);
+    }
+
+    function formatRemainMassPct() {
+      const clampedFallen = fallenMassBI > MAX_MASS_BI ? MAX_MASS_BI : fallenMassBI;
+      const remainMassBI = MAX_MASS_BI - clampedFallen;
+      const scaled = (remainMassBI * 100000000n) / MAX_MASS_BI;
+      const whole = scaled / 1000000n;
+      const frac = (scaled % 1000000n).toString().padStart(6, "0");
+      return `${whole.toString()}.${frac}%`;
+    }
+
+    function finishGame(completedAll) {
+      if (phase === "finished") return;
+      phase = "finished";
+      elapsedPlayingMs = Math.max(elapsedPlayingMs, initialDurationMs - remainingMs);
+      remainingMs = initialDurationMs;
+
+      const finalScoreBI = calcTargetScoreBI();
+      const finalNumBI = toBigIntSafe(num);
+      const finalRemainBI = toBigIntSafe(remainpiece);
+
+      const scRec = recordHistorySample(scoreHistory, bigIntToGraphNumber(finalScoreBI), scoreIntervalPeak, scoreGraphPeak, true);
+      scoreGraphPeak = scRec.peak;
+      scoreIntervalPeak = 0;
+
+      const nmRec = recordHistorySample(numHistory, bigIntToGraphNumber(finalNumBI), numIntervalPeak, numGraphPeak, true);
+      numGraphPeak = nmRec.peak;
+      numIntervalPeak = 0;
+
+      const rmRec = recordHistorySample(remainHistory, bigIntToGraphNumber(finalRemainBI), remainIntervalPeak, remainGraphPeak, true);
+      remainGraphPeak = rmRec.peak;
+      remainIntervalPeak = 0;
+
+      isNewBestThisRound = false;
+
+      if (cookieConsented) {
+        if (finalScoreBI > bestScoreBI) {
+          bestScoreBI = finalScoreBI;
+          isNewBestThisRound = true;
+        }
+        writePocketCookie(true, bestScoreBI);
+        resBestRow.classList.remove("hidden");
+        newRecordTag.classList.toggle("hidden", !isNewBestThisRound);
+      } else {
+        resBestRow.classList.add("hidden");
+        newRecordTag.classList.add("hidden");
+      }
+
+      resultHeading.textContent = completedAll ? "完全粉砕リザルト" : "タイムアップ・リザルト";
+      resClicks.textContent = `${clickcount.toLocaleString("ja-JP")} 回`;
+
+      if (!completedAll) {
+        resRemainMassRow.classList.remove("hidden");
+        resRemainMassPct.textContent = formatRemainMassPct();
+      } else {
+        resRemainMassRow.classList.add("hidden");
+      }
+
+      resConfidence.textContent = getConfidenceLevelText(lockedRouletteU);
+
+      shareXBtn.disabled = true;
+      retryBtn.disabled = true;
+      if (resultUnlockTimer) clearTimeout(resultUnlockTimer);
+      resultUnlockTimer = setTimeout(() => {
+        shareXBtn.disabled = false;
+        retryBtn.disabled = false;
+      }, 1000);
+
+      resultModal.classList.remove("hidden");
+      redrawAllGraphs();
+      shardsDirty = true;
+    }
+
+    function confirmRoulette() {
+      if (phase !== "roulette") return;
+      ensureAudioContext();
+      phase = "entering";
+      lockedRouletteU = rouletteU;
+      tHalfLife = uToT(lockedRouletteU);
+      initialDurationMs = uToDurationMs(lockedRouletteU);
+      remainingMs = initialDurationMs;
+      elapsedPlayingMs = 0;
+
+      mindsetBadge.textContent = getConfidenceLevelText(lockedRouletteU);
+      mindsetBadge.classList.remove("hidden");
+      roulettePanel.classList.add("hidden");
+      biscuitAreaBtn.classList.remove("roulette-selectable");
+
+      biscuitCanvas.classList.add("entering-pocket");
+
+      setTimeout(() => {
+        if (phase !== "entering") return;
+        biscuitCanvas.classList.remove("entering-pocket");
+        biscuitAreaBtn.classList.add("translucent");
+        phase = "pocket_ready";
+        shardsDirty = true;
+      }, 280);
+    }
+
+    function getVisualShardCount(k, c) {
+      if (c <= 0) return 0;
+      if (c === 1) return 1;
+      const logCeil = Math.ceil(Math.log10(c));
+      return Math.min(MAX_SHARDS_PER_LEVEL, Math.max(1, logCeil * 3));
+    }
+
+    function makeShardPolygon(seedVal, k) {
+      const sides = k <= 3 ? 3 : (k <= 8 ? 4 + (seedVal % 2) : 5 + (seedVal % 2));
+      const verts = [];
+      let s = (seedVal * 9301 + 49297) % 233280;
+      for (let i = 0; i < sides; i++) {
+        s = (s * 9301 + 49297) % 233280;
+        const jitterR = 0.55 + (s / 233280) * 0.65;
+        const baseAngle = (i / sides) * Math.PI * 2;
+        s = (s * 9301 + 49297) % 233280;
+        const angJitter = ((s / 233280) - 0.5) * 0.45;
+        verts.push({ ang: baseAngle + angJitter, rMul: jitterR });
+      }
+      return verts;
+    }
+
+    let shardSeedCounter = 1;
+    function createShardSprite(k, isInitialSingle) {
+      const seed = shardSeedCounter++;
+      if (isInitialSingle && k === 16) {
+        return {
+          k: 16,
+          x: 160,
+          y: 168,
+          angle: 0,
+          spin: 0,
+          vx: 0,
+          vy: 0,
+          shade: 0,
+          poly: null
+        };
+      }
+      const x = 24 + Math.random() * 272;
+      const y = 42 + Math.random() * 250;
+      const theta = Math.random() * Math.PI * 2;
+      return {
+        k,
+        x,
+        y,
+        angle: Math.random() * Math.PI * 2,
+        spin: (Math.random() - 0.5) * 6.5,
+        vx: Math.cos(theta) * (45 + Math.random() * 95),
+        vy: Math.sin(theta) * (45 + Math.random() * 95),
+        shade: Math.random(),
+        poly: makeShardPolygon(seed, k)
+      };
+    }
+
+    function syncShardPools() {
+      let totalTarget = 0;
+      const targets = new Array(LEVELS).fill(0);
+
+      for (let k = LEVELS - 1; k >= 0; k--) {
+        const n = getVisualShardCount(k, count[k]);
+        targets[k] = n;
+        totalTarget += n;
+      }
+
+      if (totalTarget > MAX_TOTAL_SHARDS) {
+        let excess = totalTarget - MAX_TOTAL_SHARDS;
+        for (let k = 0; k < LEVELS && excess > 0; k++) {
+          if (targets[k] > 4) {
+            const cut = Math.min(targets[k] - 4, excess);
+            targets[k] -= cut;
+            excess -= cut;
+          }
+        }
+      }
+
+      const isSingleWhole = (remainpiece === 1 && count[16] === 1);
+      for (let k = 0; k < LEVELS; k++) {
+        const pool = shardPools[k];
+        const target = targets[k];
+        if (isSingleWhole && k === 16) {
+          pool.length = 0;
+          pool.push(createShardSprite(16, true));
+          continue;
+        }
+        while (pool.length < target) {
+          pool.push(createShardSprite(k, false));
+        }
+        if (pool.length > target) {
+          pool.length = target;
+        }
+      }
+    }
+
+    function spawnFadeDrops(k, dropcount) {
+      if (dropcount <= 0) return;
+      const visualDrops = Math.min(6, Math.max(1, Math.ceil(Math.log10(dropcount + 1))));
+      for (let i = 0; i < visualDrops; i++) {
+        if (fadeDrops.length >= MAX_FADE_DROPS) {
+          fadeDrops.shift();
+        }
+        fadeDrops.push({
+          k,
+          x: 24 + Math.random() * 272,
+          y: 42 + Math.random() * 250,
+          alpha: 0.9,
+          angle: Math.random() * Math.PI * 2
+        });
+      }
+    }
+
+    function smashStep(nowMs, inputSource) {
+      const prevRemain = remainpiece;
+      clickcount += 1;
+      if (inputSource === "space") {
+        spaceClickCount += 1;
+      } else {
+        pointerClickCount += 1;
+      }
+
+      playBiscuitCrackSound(nowMs);
+
+      let decrineRate = 0.1;
+      if (lastSmashed === 0) {
+        power = 0;
+      } else {
+        const timer = nowMs - lastSmashed;
+        decrineRate = 2 ** ((-timer) / tHalfLife);
+        power = Math.floor(power * decrineRate);
+      }
+      lastSmashed = nowMs;
+
+      const biggestk = getBiggestK();
+      power += 2 ** (biggestk + 1);
+
+      let k = 16;
+      while (k > 0) {
+        if (count[k] <= 0) {
+          k -= 1;
+          continue;
+        }
+        const usablepower = power * (1 - decrineRate);
+        const smashcount = Math.min(Math.floor(usablepower / (2 ** k)), count[k]);
+        if (smashcount <= 0) {
+          break;
+        }
+        power -= (2 ** k) * smashcount;
+        count[k] -= smashcount;
+        num -= smashcount;
+        remainpiece -= smashcount;
+
+        let i = k - 1;
+        let upperDown = smashcount;
+        while (i > 0) {
+          count[i] += 8 * upperDown;
+          num += 8 * upperDown;
+          remainpiece += 8 * upperDown;
+
+          if (count[i] <= 0) {
+            i -= 1;
+            continue;
+          }
+          upperDown = Math.min(
+            Math.max(count[i] - 1, 0),
+            Math.floor(1 + count[i] * decrineRate * (1 / (k - i)))
+          );
+          count[i] -= upperDown;
+          num -= upperDown;
+          remainpiece -= upperDown;
+          i -= 1;
+        }
+
+        count[0] += 8 * upperDown;
+        num += 8 * upperDown;
+        remainpiece += 8 * upperDown;
+        k -= 1;
+      }
+
+      let fk = 5;
+      while (fk >= 0) {
+        const dropratio = 2 ** (-fk);
+        const dropcount = Math.floor(count[fk] * dropratio);
+        if (dropcount > 0) {
+          count[fk] -= dropcount;
+          remainpiece -= dropcount;
+          const addMass = dropcount * (2 ** (3 * fk));
+          mass += addMass;
+          fallenMassBI += BigInt(Math.max(0, Math.floor(addMass)));
+          if (fallenMassBI > MAX_MASS_BI) {
+            fallenMassBI = MAX_MASS_BI;
+          }
+          spawnFadeDrops(fk, dropcount);
+        }
+        fk -= 1;
+      }
+
+      if (remainpiece > maxRemainPiece) {
+        maxRemainPiece = remainpiece;
+      }
+
+      if (prevRemain > 0 && remainpiece >= prevRemain * 50) {
+        flashUntil = nowMs + 140;
+        playSurgeDenSound();
+      }
+
+      hitVisualUntil = nowMs + 55;
+      scatterImpulse = 1.0;
+      shardsDirty = true;
+
+      if (remainpiece <= 0 && fallenMassBI >= MAX_MASS_BI) {
+        finishGame(true);
+      }
+    }
+
+    function handleBiscuitInput(e, inputSource = "pointer") {
+      if (e) e.preventDefault();
+      if (!cookieModal.classList.contains("hidden")) return;
+      if (!resultModal.classList.contains("hidden")) return;
+
+      const nowMs = performance.now();
+      if (phase === "roulette") {
+        confirmRoulette();
+        return;
+      }
+      if (phase === "pocket_ready") {
+        phase = "playing";
+        lastTickTime = nowMs;
+        smashStep(nowMs, inputSource);
+        return;
+      }
+      if (phase === "playing") {
+        smashStep(nowMs, inputSource);
+      }
+    }
+
+    function initState() {
+      if (resultUnlockTimer) {
+        clearTimeout(resultUnlockTimer);
+        resultUnlockTimer = null;
+      }
+      phase = "roulette";
+      rouletteU = 0.5;
+      rouletteDir = 1;
+      lockedRouletteU = 0.5;
+      tHalfLife = uToT(0.5);
+      initialDurationMs = uToDurationMs(0.5);
+      remainingMs = initialDurationMs;
+      elapsedPlayingMs = 0;
+      lastTickTime = null;
+      graphSampleAccumMs = 0;
+
+      count = Array(LEVELS).fill(0);
+      count[16] = 1;
+
+      mass = 0;
+      fallenMassBI = 0n;
+      lastSmashed = 0;
+      power = 0;
+      num = 1;
+      remainpiece = 1;
+      maxRemainPiece = 1;
+      clickcount = 0;
+      pointerClickCount = 0;
+      spaceClickCount = 0;
+      isNewBestThisRound = false;
+
+      dispScoreBI = 0n;
+      dispNumBI = 1n;
+      dispRemainBI = 1n;
+      dispBestBI = bestScoreBI;
+
+      scoreHistory.length = 0;
+      numHistory.length = 0;
+      remainHistory.length = 0;
+      scoreGraphPeak = 1;
+      numGraphPeak = 1;
+      remainGraphPeak = 1;
+      scoreIntervalPeak = 0;
+      numIntervalPeak = 0;
+      remainIntervalPeak = 0;
+
+      for (const ctx of [scoreGraphCtx, numGraphCtx, remainGraphCtx, resScoreGraphCtx, resNumGraphCtx, resRemainGraphCtx]) {
+        ctx.clearRect(0, 0, ctx.canvas.width, ctx.canvas.height);
+      }
+
+      prevDigitsScore = 1;
+      prevDigitsNum = 1;
+      prevDigitsRemain = 1;
+      prevDigitsResScore = 1;
+      prevDigitsResNum = 1;
+      prevDigitsResRemain = 1;
+      prevDigitsResBest = countDigitsBI(bestScoreBI);
+
+      for (const el of [scoreVal, numVal, remainPieceVal, resScore, resNum, resRemainPiece, resBestScore]) {
+        el.classList.remove("pop-digit");
+      }
+
+      hitVisualUntil = 0;
+      flashUntil = 0;
+      scatterImpulse = 0;
+      fadeDrops.length = 0;
+      shardsDirty = true;
+
+      mindsetBadge.classList.add("hidden");
+      mindsetBadge.textContent = "";
+      resultModal.classList.add("hidden");
+      resRemainMassRow.classList.add("hidden");
+      resBestRow.classList.add("hidden");
+      newRecordTag.classList.add("hidden");
+      roulettePanel.classList.remove("hidden");
+      biscuitAreaBtn.classList.remove("translucent", "is-hit");
+      biscuitAreaBtn.classList.add("roulette-selectable");
+      biscuitCanvas.classList.remove("entering-pocket");
+      pocketStatus.textContent = "布目って、㎛オーダーなんだよ";
+      rightCol.style.setProperty("--power-pct", "0%");
+      powerPctTag.textContent = "0.00%";
+      flashLayer.classList.remove("active");
+    }
+
+    function drawRoundedRect(ctx, x, y, w, h, r) {
+      const rr = Math.min(r, w * 0.5, h * 0.5);
+      ctx.beginPath();
+      ctx.moveTo(x + rr, y);
+      ctx.arcTo(x + w, y, x + w, y + h, rr);
+      ctx.arcTo(x + w, y + h, x, y + h, rr);
+      ctx.arcTo(x, y + h, x, y, rr);
+      ctx.arcTo(x, y, x + w, y, rr);
+      ctx.closePath();
+    }
+
+    function renderBiscuitCanvas(dtSec) {
+      if (shardsDirty) {
+        syncShardPools();
+        shardsDirty = false;
+      }
+
+      const ctx = biscuitCtx;
+      ctx.clearRect(0, 0, 320, 320);
+
+      for (let i = fadeDrops.length - 1; i >= 0; i--) {
+        const d = fadeDrops[i];
+        d.alpha -= dtSec * 2.4;
+        if (d.alpha <= 0) {
+          fadeDrops.splice(i, 1);
+          continue;
+        }
+        const sz = 2.4 + d.k * 0.85;
+        ctx.save();
+        ctx.globalAlpha = Math.max(0, d.alpha * 0.78);
+        ctx.translate(d.x, d.y);
+        ctx.rotate(d.angle);
+        ctx.fillStyle = "#b57d38";
+        ctx.beginPath();
+        ctx.moveTo(-sz * 0.6, -sz * 0.4);
+        ctx.lineTo(sz * 0.5, -sz * 0.6);
+        ctx.lineTo(sz * 0.6, sz * 0.5);
+        ctx.lineTo(-sz * 0.3, sz * 0.6);
+        ctx.closePath();
+        ctx.fill();
+        ctx.restore();
+      }
+
+      const isSingleWhole = (remainpiece === 1 && count[16] === 1);
+      if (remainpiece <= 0 && fadeDrops.length === 0) {
+        ctx.fillStyle = "#f2f3e8";
+        ctx.font = "800 14px ui-monospace, monospace";
+        ctx.textAlign = "center";
+        ctx.fillText("EMPTY", 160, 170);
+        return;
+      }
+
+      if (scatterImpulse > 0) {
+        scatterImpulse = Math.max(0, scatterImpulse - dtSec * 6.0);
+      }
+
+      for (let k = 0; k < LEVELS; k++) {
+        const pool = shardPools[k];
+        if (pool.length === 0) continue;
+
+        const radius = isSingleWhole && k === 16
+          ? 76
+          : (2.4 + Math.pow(k / 16, 1.5) * 42);
+
+        for (let i = 0; i < pool.length; i++) {
+          const s = pool[i];
+
+          if (!(isSingleWhole && k === 16)) {
+            if (scatterImpulse > 0) {
+              s.x += s.vx * scatterImpulse * dtSec;
+              s.y += s.vy * scatterImpulse * dtSec;
+              s.angle += s.spin * scatterImpulse * dtSec;
+            }
+            const padX = 16 + radius * 0.8;
+            const padTop = 36 + radius * 0.8;
+            const padBottom = 26 + radius * 0.8;
+            if (s.x < padX) {
+              s.x = padX;
+              s.vx = Math.abs(s.vx);
+            } else if (s.x > 320 - padX) {
+              s.x = 320 - padX;
+              s.vx = -Math.abs(s.vx);
+            }
+            if (s.y < padTop) {
+              s.y = padTop;
+              s.vy = Math.abs(s.vy);
+            } else if (s.y > 320 - padBottom) {
+              s.y = 320 - padBottom;
+              s.vy = -Math.abs(s.vy);
+            }
+          }
+
+          ctx.save();
+          ctx.translate(s.x, s.y);
+          ctx.rotate(s.angle);
+
+          ctx.fillStyle = s.shade > 0.45 ? "#d6a460" : "#c79148";
+          ctx.strokeStyle = "#5c3a16";
+
+          if (isSingleWhole && k === 16) {
+            drawRoundedRect(ctx, -radius, -radius, radius * 2, radius * 2, 22);
+            ctx.fill();
+            ctx.lineWidth = 3;
+            ctx.stroke();
+
+            ctx.fillStyle = "rgba(110, 69, 27, 0.72)";
+            const holeR = 4.5;
+            const off = radius * 0.36;
+            for (let hr = -1; hr <= 1; hr++) {
+              for (let hc = -1; hc <= 1; hc++) {
+                if (hr === 0 && hc === 0) continue;
+                ctx.beginPath();
+                ctx.arc(hc * off, hr * off, holeR, 0, Math.PI * 2);
+                ctx.fill();
+              }
+            }
+          } else if (k <= 2) {
+            ctx.fillRect(-radius * 0.6, -radius * 0.6, radius * 1.2, radius * 1.2);
+          } else {
+            const poly = s.poly;
+            ctx.beginPath();
+            for (let v = 0; v < poly.length; v++) {
+              const p = poly[v];
+              const vx = Math.cos(p.ang) * radius * p.rMul;
+              const vy = Math.sin(p.ang) * radius * p.rMul;
+              if (v === 0) ctx.moveTo(vx, vy);
+              else ctx.lineTo(vx, vy);
+            }
+            ctx.closePath();
+            ctx.fill();
+            ctx.lineWidth = k >= 10 ? 2 : 1.1;
+            ctx.stroke();
+
+            if (k >= 7) {
+              ctx.beginPath();
+              ctx.moveTo(-radius * 0.35, -radius * 0.25);
+              ctx.lineTo(radius * 0.15, radius * 0.05);
+              ctx.lineTo(-radius * 0.05, radius * 0.35);
+              ctx.strokeStyle = "rgba(92, 58, 22, 0.55)";
+              ctx.lineWidth = 1;
+              ctx.stroke();
+            }
+          }
+
+          ctx.restore();
+        }
+      }
+    }
+
+    function renderFrame(now, dtSec) {
+      rouletteNeedle.style.left = `${(rouletteU * 100).toFixed(2)}%`;
+
+      const denomMs = initialDurationMs > 0 ? initialDurationMs : 30000;
+      const timeRatio = Math.max(0, Math.min(1, remainingMs / denomMs));
+      timeBarFill.style.width = `${(timeRatio * 100).toFixed(2)}%`;
+      remainText.textContent = `${(remainingMs / 1000).toFixed(2)}s`;
+
+      const rawPPct = getPowerPercent(now);
+      const barPPct = Math.min(100, rawPPct);
+      rightCol.style.setProperty("--power-pct", `${barPPct.toFixed(2)}%`);
+      powerPctTag.textContent = `${rawPPct.toFixed(2)}%`;
+
+      if (now < flashUntil) {
+        flashLayer.classList.add("active");
+      } else {
+        flashLayer.classList.remove("active");
+      }
+
+      const targetScoreBI = calcTargetScoreBI();
+      const sStep = stepReadableRollBI(dispScoreBI, targetScoreBI, dtSec);
+      dispScoreBI = sStep.nextBI;
+
+      const targetNumBI = toBigIntSafe(num);
+      const nStep = stepReadableRollBI(dispNumBI, targetNumBI, dtSec);
+      dispNumBI = nStep.nextBI;
+
+      const targetRemainBI = toBigIntSafe(remainpiece);
+      const rStep = stepReadableRollBI(dispRemainBI, targetRemainBI, dtSec);
+      dispRemainBI = rStep.nextBI;
+
+      updateDigitTextWithPop(
+        scoreVal,
+        sStep.displayBI,
+        (d) => { prevDigitsScore = d; },
+        () => prevDigitsScore
+      );
+      updateDigitTextWithPop(
+        numVal,
+        nStep.displayBI,
+        (d) => { prevDigitsNum = d; },
+        () => prevDigitsNum
+      );
+      updateDigitTextWithPop(
+        remainPieceVal,
+        rStep.displayBI,
+        (d) => { prevDigitsRemain = d; },
+        () => prevDigitsRemain
+      );
+
+      if (phase === "playing") {
+        graphSampleAccumMs += dtSec * 1000;
+        const commitNow = graphSampleAccumMs >= 45;
+        if (commitNow) graphSampleAccumMs = 0;
+
+        // 現実の値（真の値）をそのままグラフ履歴に記録
+        const scRec = recordHistorySample(
+          scoreHistory,
+          bigIntToGraphNumber(targetScoreBI),
+          scoreIntervalPeak,
+          scoreGraphPeak,
+          commitNow
+        );
+        scoreGraphPeak = scRec.peak;
+        scoreIntervalPeak = scRec.intervalPeak;
+
+        const nmRec = recordHistorySample(
+          numHistory,
+          bigIntToGraphNumber(targetNumBI),
+          numIntervalPeak,
+          numGraphPeak,
+          commitNow
+        );
+        numGraphPeak = nmRec.peak;
+        numIntervalPeak = nmRec.intervalPeak;
+
+        const rmRec = recordHistorySample(
+          remainHistory,
+          bigIntToGraphNumber(targetRemainBI),
+          remainIntervalPeak,
+          remainGraphPeak,
+          commitNow
+        );
+        remainGraphPeak = rmRec.peak;
+        remainIntervalPeak = rmRec.intervalPeak;
+
+        drawAreaLineGraph(scoreGraphCtx, scoreHistory, scoreGraphPeak);
+        drawAreaLineGraph(numGraphCtx, numHistory, numGraphPeak);
+        drawAreaLineGraph(remainGraphCtx, remainHistory, remainGraphPeak);
+      } else if (phase === "finished") {
+        updateDigitTextWithPop(
+          resScore,
+          sStep.displayBI,
+          (d) => { prevDigitsResScore = d; },
+          () => prevDigitsResScore
+        );
+        updateDigitTextWithPop(
+          resNum,
+          nStep.displayBI,
+          (d) => { prevDigitsResNum = d; },
+          () => prevDigitsResNum
+        );
+        updateDigitTextWithPop(
+          resRemainPiece,
+          rStep.displayBI,
+          (d) => { prevDigitsResRemain = d; },
+          () => prevDigitsResRemain
+        );
+
+        redrawAllGraphs();
+
+        if (cookieConsented) {
+          const bStep = stepReadableRollBI(dispBestBI, bestScoreBI, dtSec);
+          dispBestBI = bStep.nextBI;
+          updateDigitTextWithPop(
+            resBestScore,
+            bStep.displayBI,
+            (d) => { prevDigitsResBest = d; },
+            () => prevDigitsResBest
+          );
+        }
+      }
+
+      clickCountBadge.textContent = `${clickcount.toLocaleString("ja-JP")} HITS`;
+
+      if (now < hitVisualUntil) {
+        biscuitAreaBtn.classList.add("is-hit");
+      } else {
+        biscuitAreaBtn.classList.remove("is-hit");
+      }
+
+      renderBiscuitCanvas(dtSec);
+
+      const dispRemNum = Number(rStep.displayBI);
+      const pct = maxRemainPiece > 0 && Number.isFinite(dispRemNum)
+        ? Math.min(100, Math.max(0, (dispRemNum / maxRemainPiece) * 100))
+        : 0;
+      fragPctText.textContent = `${pct.toFixed(1)}%`;
+      fragBarInner.style.width = `${pct.toFixed(2)}%`;
+    }
+
+    function tick(now) {
+      let dtSec = 0.016;
+      if (lastTickTime !== null) {
+        const deltaMs = now - lastTickTime;
+        dtSec = Math.max(0.001, Math.min(0.1, deltaMs / 1000));
+
+        if (phase === "roulette" && cookieModal.classList.contains("hidden")) {
+          rouletteU += rouletteDir * ROULETTE_SPEED_U_PER_SEC * dtSec;
+          if (rouletteU >= 1) {
+            rouletteU = 1;
+            rouletteDir = -1;
+          } else if (rouletteU <= 0) {
+            rouletteU = 0;
+            rouletteDir = 1;
+          }
+          tHalfLife = uToT(rouletteU);
+          initialDurationMs = uToDurationMs(rouletteU);
+          remainingMs = initialDurationMs;
+        }
+
+        if (phase === "playing") {
+          const actualStepMs = Math.min(deltaMs, remainingMs);
+          elapsedPlayingMs += actualStepMs;
+          remainingMs = Math.max(0, remainingMs - deltaMs);
+          if (remainingMs <= 0) {
+            finishGame(false);
+          }
+        }
+      }
+      lastTickTime = now;
+      renderFrame(now, dtSec);
+      requestAnimationFrame(tick);
+    }
+
+    agreeCookieBtn.addEventListener("click", () => {
+      ensureAudioContext();
+      cookieConsented = true;
+      writePocketCookie(true, bestScoreBI);
+      cookieModal.classList.add("hidden");
+    });
+
+    declineCookieBtn.addEventListener("click", () => {
+      ensureAudioContext();
+      cookieConsented = false;
+      cookieModal.classList.add("hidden");
+    });
+
+    confirmRouletteBtn.addEventListener("click", confirmRoulette);
+    rouletteTrack.addEventListener("click", confirmRoulette);
+
+    biscuitAreaBtn.addEventListener("pointerdown", (e) => {
+      if (e.button !== undefined && e.button !== 0) return;
+      handleBiscuitInput(e, "pointer");
+    });
+
+    document.addEventListener("keydown", (e) => {
+      if (e.code === "Space" || e.key === " ") {
+        const tag = e.target && e.target.tagName;
+        if (tag === "BUTTON" || tag === "A") {
+          e.preventDefault();
+        } else {
+          e.preventDefault();
+        }
+        if (phase === "roulette") {
+          confirmRoulette();
+          return;
+        }
+        handleBiscuitInput(e, "space");
+      }
+    });
+
+    resetBtn.addEventListener("click", initState);
+    retryBtn.addEventListener("click", initState);
+
+    shareXBtn.addEventListener("click", () => {
+      const lines = [
+        "ビスケット微粉砕！！",
+        `スコア: ${formatBigIntComma(calcTargetScoreBI())}`
+      ];
+      if (cookieConsented) {
+        lines.push(`自己ベスト: ${formatBigIntComma(bestScoreBI)}`);
+      }
+      lines.push(
+        `叩いた回数: ${clickcount.toLocaleString("ja-JP")}回`,
+        `残りビスケット: ${formatBigIntComma(toBigIntSafe(remainpiece))}`
+      );
+      if (!resRemainMassRow.classList.contains("hidden")) {
+        lines.splice(lines.length - 1, 0, `残り質量: ${formatRemainMassPct()}`);
+      }
+      lines.push(
+        `自信レベル: ${getConfidenceLevelText(lockedRouletteU)}`,
+        window.location.href
+      );
+      const url = `https://twitter.com/intent/tweet?text=${encodeURIComponent(lines.join("\n"))}`;
+      window.open(url, "_blank", "noopener,noreferrer");
+    });
+
+    const initialCookie = readPocketCookie();
+    cookieConsented = initialCookie.consented;
+    bestScoreBI = initialCookie.best;
+    handleQueryReset();
+    initState();
+    if (!cookieConsented) {
+      cookieModal.classList.remove("hidden");
+    }
+    requestAnimationFrame(tick);
+  </script>
+</body>
+</html>

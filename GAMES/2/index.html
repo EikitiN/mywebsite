@@ -1,0 +1,1248 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+      <script async src="https://www.googletagmanager.com/gtm.js?id=GTM-5H5H7H3T"></script>
+    <script>
+        window.dataLayer = window.dataLayer || [];
+        function gtag(){dataLayer.push(arguments);}
+        gtag('js', new Date());
+    </script>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <link rel="icon" type="image/png" href="/mywebsite/root-files/favicon.png">
+    <link rel="apple-touch-icon" href="/mywebsite/root-files/favicon.png">
+
+    <meta property="og:prefix" content="og: https://ogp.me/ns#">
+    <meta property="og:type" content="website">
+    <meta property="og:image" content="https://eikitin.github.io/mywebsite/root-files/placeholder-image.png">
+    <meta property="og:site_name" content="えいきちのウェブサイト">
+    <meta name="twitter:card" content="summary_large_image">
+    <meta name="twitter:site" content="@ussdr_uesdr">
+
+    <meta property="og:url" content="https://eikitin.github.io/mywebsite/GAMES/2/">
+    <meta property="og:description" content="連打ゲーム">
+    <meta property="og:title" content="ふしぎなポケット(物理)">
+    <script type="application/json" id="page-meta">
+        {
+            "summary": "ポケットに入れたビスケットを叩くと、増えるらしい",
+            "category": "ゲーム",
+            "tags": ["game", "ゲーム", "ビスケット", "クリック", "バカゲー", "インフレ"],
+            "created": "206/12/20",
+            "top-title": "ふしぎなポケット(物理)",
+            "back-category": "./"
+        }
+    </script>
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>ふしぎなポケット(物理)</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  html, body {
+    width: 100%; height: 100%;
+    overflow: hidden;
+    background: #0a0a1a;
+  }
+body {
+  color: #fff;
+  font-family: 'Hiragino Sans', 'Meiryo', sans-serif;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  touch-action: manipulation;
+  position: fixed;
+  inset: 0;
+}
+#canvas { display: block; touch-action: manipulation; }
+  #ui {
+    position: fixed;
+    top: 0; left: 0;
+    padding: 10px 14px;
+    pointer-events: none;
+    font-size: 13px;
+    line-height: 1.55;
+  }
+  .stat { display: flex; gap: 6px; }
+  .stat .label { color: #8a8aa0; min-width: 80px; }
+  .stat .value { color: #fff; font-weight: bold; word-break: break-all; }
+  #timer {
+    position: fixed;
+    top: 10px; right: 14px;
+    font-size: 34px;
+    font-weight: bold;
+    color: #ffcc00;
+    text-shadow: 0 0 10px rgba(255,204,0,0.6);
+    font-variant-numeric: tabular-nums;
+  }
+  #lyric {
+    position: fixed;
+    bottom: 72px; left: 0;
+    width: 100%;
+    text-align: center;
+    font-size: 19px;
+    color: #fff;
+    text-shadow: 0 0 8px #000, 0 0 16px #000;
+    pointer-events: none;
+    padding: 0 20px;
+  }
+  #milestone {
+    position: fixed;
+    top: 42%; left: 0;
+    width: 100%;
+    text-align: center;
+    font-size: 44px;
+    font-weight: bold;
+    color: #fff;
+    text-shadow: 0 0 20px #ff0, 0 0 40px #f80, 0 0 80px #f00;
+    opacity: 0;
+    transition: opacity 0.25s;
+    pointer-events: none;
+    padding: 0 20px;
+  }
+  #milestone.show { opacity: 1; }
+  #flash {
+    position: fixed;
+    top: 0; left: 0;
+    width: 100%; height: 100%;
+    background: #fff;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.15s;
+  }
+  #power-toggle {
+    position: fixed;
+    bottom: 16px; left: 50%;
+    transform: translateX(-50%);
+    padding: 10px 20px;
+    font-size: 14px;
+    background: rgba(40,40,60,0.85);
+    color: #aaa;
+    border: 1px solid #444;
+    border-radius: 20px;
+    cursor: pointer;
+    font-weight: bold;
+    z-index: 5;
+    transition: background 0.15s, color 0.15s, border-color 0.15s;
+  }
+  #power-toggle:hover { background: rgba(60,60,80,0.95); }
+  #power-toggle.on {
+    background: rgba(255,80,80,0.85);
+    color: #fff;
+    border-color: #ff5555;
+    box-shadow: 0 0 16px rgba(255,80,80,0.5);
+  }
+  #start-screen {
+    position: fixed;
+    top: 0; left: 0;
+    width: 100%; height: 100%;
+    background: rgba(5,5,15,0.92);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    z-index: 10;
+    padding: 20px;
+    overflow-y: auto;
+    touch-action: auto;
+  }
+  #start-screen h1 {
+    font-size: 40px;
+    margin-bottom: 18px;
+    color: #ffcc00;
+    text-shadow: 0 0 20px rgba(255,204,0,0.5);
+    text-align: center;
+  }
+  #start-screen p {
+    font-size: 16px;
+    color: #b0b0c0;
+    margin: 5px 0;
+    text-align: center;
+    max-width: 90vw;
+    word-break: break-all;
+  }
+  #start-screen .result-stats {
+    margin-top: 14px;
+    text-align: left;
+    display: inline-block;
+  }
+  #start-screen .result-stats p {
+    text-align: left;
+    font-size: 15px;
+    margin: 3px 0;
+  }
+  #start-screen .high-score {
+    color: #ffcc00;
+    font-weight: bold;
+    margin-top: 10px;
+    text-align: center;
+  }
+  #start-screen .best-score {
+    color: #8a8aa0;
+    font-size: 14px;
+    margin-top: 6px;
+    text-align: center;
+  }
+  .btn-row {
+    display: flex;
+    gap: 10px;
+    margin-top: 22px;
+    flex-wrap: wrap;
+    justify-content: center;
+  }
+  #start-screen button {
+    padding: 12px 26px;
+    font-size: 17px;
+    background: #ffcc00;
+    color: #000;
+    border: none;
+    border-radius: 10px;
+    cursor: pointer;
+    font-weight: bold;
+    box-shadow: 0 0 20px rgba(255,204,0,0.4);
+  }
+  #start-screen button:hover { background: #ffdd44; }
+  #start-screen button.secondary {
+    background: #444;
+    color: #fff;
+    box-shadow: none;
+    font-size: 14px;
+    padding: 10px 18px;
+  }
+  #start-screen button.secondary:hover { background: #555; }
+  #start-screen button.tweet {
+    background: #1d9bf0;
+    color: #fff;
+    box-shadow: 0 0 20px rgba(29,155,240,0.4);
+    font-size: 14px;
+    padding: 10px 18px;
+  }
+  #start-screen button.tweet:hover { background: #1a8cd8; }
+  #about-overlay {
+    position: fixed;
+    top: 0; left: 0;
+    width: 100%; height: 100%;
+    background: rgba(0,0,0,0.88);
+    display: none;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    z-index: 20;
+    padding: 20px;
+    touch-action: auto;
+  }
+  #about-overlay.show { display: flex; }
+  #about-content {
+    background: #14142a;
+    border: 1px solid #333;
+    border-radius: 12px;
+    padding: 24px;
+    max-width: 640px;
+    max-height: 80vh;
+    overflow-y: auto;
+    font-size: 14px;
+    line-height: 1.7;
+    color: #ddd;
+    user-select: text;
+    -webkit-user-select: text;
+  }
+  #about-content h2 {
+    font-size: 18px;
+    color: #ffcc00;
+    margin: 16px 0 8px;
+  }
+  #about-content h2:first-child { margin-top: 0; }
+  #about-content p { margin: 6px 0; }
+  #about-content ul { margin: 4px 0 8px 20px; }
+  #about-content li { margin: 2px 0; }
+  #about-content code {
+    background: #222;
+    padding: 2px 6px;
+    border-radius: 4px;
+    font-family: monospace;
+    color: #8f8;
+  }
+  #about-content .credit {
+    margin-top: 20px;
+    padding-top: 12px;
+    border-top: 1px solid #333;
+    color: #888;
+    font-size: 13px;
+  }
+  #about-close {
+    margin-top: 16px;
+    padding: 10px 30px;
+    font-size: 16px;
+    background: #ffcc00;
+    color: #000;
+    border: none;
+    border-radius: 8px;
+    cursor: pointer;
+    font-weight: bold;
+  }
+</style>
+</head>
+<body>
+<canvas id="canvas"></canvas>
+<div id="ui">
+  <div class="stat"><span class="label">スコア</span><span class="value" id="score">0</span></div>
+  <div class="stat" id="best-row" style="display:none;"><span class="label">最高記録</span><span class="value" id="best">-</span></div>
+  <div class="stat"><span class="label">叩いた回数</span><span class="value" id="knocks">0</span></div>
+  <div class="stat"><span class="label">枚数</span><span class="value" id="count">1</span></div>
+  <div class="stat"><span class="label">温度</span><span class="value" id="temp">300 K</span></div>
+  <div class="stat"><span class="label">圧力</span><span class="value" id="pressure">0 Pa</span></div>
+  <div class="stat"><span class="label">体積</span><span class="value" id="volume">0 m³</span></div>
+</div>
+<div id="timer">10.0</div>
+<div id="lyric"></div>
+<div id="milestone"></div>
+<div id="flash"></div>
+<button id="power-toggle">俺の端末スゲー、かかってこいや</button>
+
+<div id="start-screen">
+  <h1>ふしぎなポケット(物理)</h1>
+  <p>クリック / スペースキーで叩く</p>
+  <p>10秒間でビスケットを増やしまくれ</p>
+  <p>速く叩くと核融合が起きる…</p>
+  <div id="result-area"></div>
+  <div class="btn-row">
+    <button id="start-btn">はじめる</button>
+  </div>
+</div>
+
+<div id="about-overlay">
+  <div id="about-content">
+    <h2>モデルの説明(ざっくり)</h2>
+    <p><b>枚数:</b> f(n) = 1 + n + n(n-1)(n-2) · 1.5^n</p>
+    <ul>
+      <li>f(0)=1, f(1)=2, f(2)=3, f(3)=10, f(4)=29, f(5)=66, ...</li>
+    </ul>
+    <p><b>温度:</b> T = 300 · N² / (R/R₀)²</p>
+    <ul>
+      <li>叩くと N が跳ねて T が跳ねる</li>
+      <li>膨張で R が増えると T が下がる(断熱冷却 T ∝ R⁻²)</li>
+    </ul>
+    <p><b>膨張:</b> クーロン斥力で a = K_A · N / R²、v は c でキャップ</p>
+    <ul>
+      <li>速く叩くと R が増える暇がなく高温維持</li>
+      <li>遅いと R が広がって温度が落ちる</li>
+    </ul>
+    <p><b>圧力:</b> P = K_P · ρ · T、ρ = N M_B / V、V = (4/3)πR³</p>
+    <p><b>スコア:</b> P × T × V × N(体積が約分されて K_P M_B N² T² になる)</p>
+    <p><b>ブラックホール判定:</b> G M_eff² &gt; k_e Q²</p>
+    <ul>
+      <li>M_eff = N M_B + E_th/c²(熱エネルギーの質量換算)</li>
+      <li>温度が上がるほど実効質量が増えて重力が勝つ</li>
+    </ul>
+    <p><b>マイルストーン:</b></p>
+    <ul>
+      <li>T &gt; 10⁹ K → 核融合発生(白く光る)</li>
+      <li>T &gt; 10¹⁰ K → rプロセス達成!太陽に勝った!</li>
+      <li>T &gt; 10¹³ K → 未知の元素達成!全人類に勝った!</li>
+      <li>T &gt; 10³² K → 新宇宙!ビックバン、再び</li>
+      <li>重力 &gt; クーロン → 宇宙の神、ブラックホール達成!</li>
+    </ul>
+    <details style="margin-top: 2px; padding-top: 1px;">
+  <summary style="cursor: pointer; color: #14142a; font-weight: bold; font-size: 1px;"></summary>
+  <div style="margin-top: 10px; color: #bbb; font-size: 13px; line-height: 1.7;">
+      <p>よくぞ見つけましたね。</p>
+    <p>このゲームは「くだらないブラウザゲー」として作られました。物理モデルはやや甘めですが、</p>
+    <p>一応クーロン斥力・断熱冷却・重力と電磁気の勝負でブラックホールまで行きます。</p>
+    <p style="margin-top: 10px;"><b>既知のグリッチ(仕様です):</b></p>
+    <p>あまり高性能でない端末で「俺の端末スゲー、かかってこいや」をONにすると、</p>
+    <p>処理落ちによって入力がバッファされ、大量に叩けるようになります。</p>
+    <p>これは<b>仕様です</b>。自信過剰な端末が現実に追いつかず、逆にチートになるという</p>
+    <p>メタなジョークになっています。物理的にも「処理落ち=時間が進まない=膨張する暇がない</p>
+    <p>=高温維持」でスコアが伸びる方向に働くので、モデルとも整合しています。</p>
+    <p style="margin-top: 10px;">あえて最適化していません。重い端末で連打が効くのを楽しんでください。</p>
+  </div>
+</details>
+    <p class="credit">
+      原案: EikitiN(人間)<br>
+      簡易物理モデル作成、プログラム生成: Deepseek(AI)
+    </p>
+  </div>
+  <button id="about-close">戻る</button>
+</div>
+
+<script>
+// ===== URL query: ?reset =====
+(function handleResetQuery() {
+  const params = new URLSearchParams(window.location.search);
+  if (params.has('reset')) {
+    document.cookie = 'fushigiPocketHigh=; max-age=0; path=/; SameSite=Lax';
+    params.delete('reset');
+    const qs = params.toString();
+    const newUrl = window.location.pathname + (qs ? '?' + qs : '') + window.location.hash;
+    try { history.replaceState(null, '', newUrl); } catch (e) {}
+  }
+})();
+
+// ===== Prevent pinch zoom / multi-touch zoom =====
+// ===== Prevent pinch zoom / multi-touch zoom =====
+document.addEventListener('gesturestart', e => e.preventDefault());
+document.addEventListener('gesturechange', e => e.preventDefault());
+document.addEventListener('gestureend', e => e.preventDefault());
+
+
+document.addEventListener('touchstart', (e) => {
+  if (e.touches.length > 1) e.preventDefault();
+}, { passive: false });
+
+/*
+let lastTapTime = 0;
+
+function handleTap(e) {
+  // オーバーレイ/ボタン上では叩かない
+  if (e.target.closest && (
+        e.target.closest('#start-screen') ||
+        e.target.closest('#about-overlay') ||
+        e.target.closest('#power-toggle')
+      )) return;
+  const now = performance.now();
+  if (now - lastTapTime < 30) return; // 二重発火ガード
+  lastTapTime = now;
+  knock();
+}
+
+window.addEventListener('mousedown', (e) => {
+  if (e.button === 0) handleTap(e);
+});
+window.addEventListener('touchstart', (e) => {
+  if (e.touches.length === 1) handleTap(e);
+}, { passive: true });
+*/
+document.addEventListener('touchmove', (e) => {
+  if (e.touches.length > 1) e.preventDefault();
+}, { passive: false });
+
+// ===== Canvas =====
+const canvas = document.getElementById('canvas');
+const ctx = canvas.getContext('2d');
+let cssW = 0, cssH = 0;
+
+function resize() {
+  const dpr = window.devicePixelRatio || 1;
+  cssW = window.innerWidth;
+  cssH = window.innerHeight;
+  canvas.width = Math.floor(cssW * dpr);
+  canvas.height = Math.floor(cssH * dpr);
+  canvas.style.width = cssW + 'px';
+  canvas.style.height = cssH + 'px';
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+}
+window.addEventListener('resize', resize);
+resize();
+
+// ===== Constants =====
+const C_LIGHT = 3e8;
+const G = 6.674e-11;
+const KE = 9e9;
+const KB = 1.38e-23;
+
+const M_B = 1e-3;
+const Q_B = 1e-12;
+const K_A = 5e-5;
+const K_P = 1e3;
+const R0 = 0.05;
+const T_BASE = 300;
+const GAME_TIME = 10;
+
+// ===== Formatter =====
+// Keep the double as-is while computing, floor only at display time.
+// For huge values, build the full integer digit string from the double's
+// significand (no rounding of the value itself), then comma-separate.
+function fmtInt(x) {
+  if (isNaN(x)) return "NaN";
+  if (!isFinite(x)) return "∞";
+  if (x < 0) return "-" + fmtInt(-x);
+  if (x < 1) return "0";
+  if (x < 1e21) return Math.floor(x).toLocaleString('en-US');
+
+  const exp = Math.floor(Math.log10(x));
+  if (exp > 400) return "∞";
+  const mant = x / Math.pow(10, exp);
+  const sig = mant.toPrecision(17);
+  const digits = sig.replace('.', '');
+  const zeros = exp - (digits.length - 1);
+  if (zeros < 0) return Math.floor(x).toLocaleString('en-US');
+  const intStr = digits + '0'.repeat(zeros);
+  return intStr.replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+}
+
+const SUPER = { '0':'⁰','1':'¹','2':'²','3':'³','4':'⁴','5':'⁵','6':'⁶','7':'⁷','8':'⁸','9':'⁹','-':'⁻' };
+function toSuperscript(s) {
+  return s.split('').map(c => SUPER[c] || c).join('');
+}
+// トゥエ・モース列を種ビット列から生成(必要長さまで)
+// 種: boolean[] (先頭が t(0), t(1), ...)
+// 目標: 必要なビット数
+// 生成規則: t(2n) = t(n), t(2n+1) = !t(n)
+function thueMorseFromSeed(seedBits, length) {
+  let seq = seedBits.slice();
+  // 種の長さが2の冪でなくても、再帰的に伸ばすには
+  // 「t(2n), t(2n+1) を t(n) から作る」を繰り返す必要がある。
+  // 種を先頭に置いて、足りない分を規則で埋めていく方式にする:
+  // ただし厳密なトゥエ・モースは t(n) の n を2進数で書いたときの
+  // 1の個数の偶奇なので、種に関係なく n から直接計算できる。
+  // ここでは「種を10ビット分の初期値として使い、それ以降は
+  // 通常のトゥエ・モース規則で伸ばす」解釈にする。
+  while (seq.length < length) {
+    const n = seq.length;
+    // t(2k)=t(k), t(2k+1)=!t(k) を n に適用
+    // n が偶数なら t(n) = t(n/2)、奇数なら t(n) = !t((n-1)/2)
+    const half = Math.floor(n / 2);
+    const bit = (n % 2 === 0) ? seq[half] : !seq[half];
+    seq.push(bit);
+  }
+  return seq.slice(0, length);
+}
+
+// ビット列を10進数の文字列に変換(BigInt)
+function bitsToDecimalString(bits) {
+  let v = 0n;
+  for (const b of bits) {
+    v = (v << 1n) | (b ? 1n : 0n);
+  }
+  return v.toString();
+}
+
+// スコアの上3桁(10進)を10ビットの種にする
+function top3ToSeedBits(score) {
+  // 上3桁を取り出す: 指数を求めて mantissa の先頭3桁
+  const exp = Math.floor(Math.log10(score));
+  const mant = score / Math.pow(10, exp);       // 1..10
+  const top3 = Math.floor(mant * 100);          // 100..999
+  // 10ビットに収める(1023以下) → そのまま2進10ビット
+  const bits = [];
+  for (let i = 9; i >= 0; i--) {
+    bits.push(((top3 >> i) & 1) === 1);
+  }
+  return bits;
+}
+
+// ゼロ埋め用の文字列を作る
+// zerosCount: 埋める桁数(0の個数)
+// 返り値: その桁数ぶんの数字列(上から使う)
+function makeFiller(score, zerosCount) {
+  if (zerosCount <= 0) return '';
+  const seed = top3ToSeedBits(score);
+  // 必要なビット数: 10進で zerosCount 桁ぶんの情報が要る
+  // 1桁 ≈ log2(10) ≈ 3.322 bit なので余裕を見て ceil(zerosCount * 3.322) + 数ビット
+  const needBits = Math.ceil(zerosCount * 3.322) + 8;
+  const seq = thueMorseFromSeed(seed, needBits);
+  const dec = bitsToDecimalString(seq);
+  // dec の上位から zerosCount 桁ぶん使う
+  if (dec.length >= zerosCount) {
+    return dec.slice(0, zerosCount);
+  }
+  // 足りなければ先頭を0で埋める(理論上ほぼ起きない)
+  return dec.padStart(zerosCount, '0');
+}
+
+// 単位スケール付き表示
+// scale: 10^n の n (例: YPa なら 24)
+// unit: 単位文字列 (例: "YPa")
+// 整数部が0なら小数表示、そうでなければ整数のみ
+function fmtUnit(x, scale, unit, decimalsIfSmall = 2) {
+  if (isNaN(x)) return "NaN";
+  if (!isFinite(x)) return "∞";
+  const scaled = x / Math.pow(10, scale);
+  if (scaled < 1) {
+    return scaled.toFixed(decimalsIfSmall) + ' ' + unit;
+  }
+  return Math.floor(scaled).toLocaleString('en-US') + ' ' + unit;
+}
+
+// スコア用: 単位なし、指数表記併記
+function fmtScore(x) {
+  if (isNaN(x)) return "NaN";
+  if (!isFinite(x)) return "∞";
+  if (x < 0) return "-" + fmtScore(-x);
+  if (x < 1) return "0";
+  if (x < 1e6) return Math.floor(x).toLocaleString('en-US');
+  const exp = Math.floor(Math.log10(x));
+  const mant = x / Math.pow(10, exp);
+  return `${mant.toFixed(2)}×10${toSuperscript(String(exp))}`;
+}
+
+// リザルト画面用のスコア表示(ゼロ埋め部分をトゥエ・モース由来の数字で埋める)
+function fmtScoreResult(x) {
+  if (isNaN(x)) return "NaN";
+  if (!isFinite(x)) return "∞";
+  if (x < 0) return "-" + fmtScoreResult(-x);
+  if (x < 1) return "0";
+  if (x < 1e6) return Math.floor(x).toLocaleString('en-US');
+
+  const exp = Math.floor(Math.log10(x));
+  const mant = x / Math.pow(10, exp);
+  const m = mant.toFixed(2);
+  const sci = `${m}×10${toSuperscript(String(exp))}`;
+
+  // 整数部の桁数: exp+1 桁
+  // 上3桁は本物、残り (exp+1 - 3) 桁を埋める
+  const totalDigits = exp + 1;
+  const realDigits = 3;
+  const zerosCount = Math.max(0, totalDigits - realDigits);
+
+  // 本物の上3桁
+  const top3 = Math.floor(mant * 100); // 100..999
+  const head = String(top3);
+
+  // ゼロ埋め部分をトゥエ・モースで生成した数字で埋める
+  const filler = makeFiller(x, zerosCount);
+
+  // 3桁ごとにカンマ区切り
+  const fullDigits = head + filler;
+  const withCommas = fullDigits.replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+
+  // 指数表記を括弧で併記
+  return `${withCommas} (${sci})`;
+}
+
+const AVOGADRO = 6.02214076e23;
+
+function fmtCount(N) {
+  const cho = N / 1e12;               // 兆枚
+  const mol = N / AVOGADRO;           // mol
+  let choStr, molStr;
+  if (cho < 1) choStr = cho.toFixed(2) + ' 兆枚';
+  else choStr = Math.floor(cho).toLocaleString('en-US') + ' 兆枚';
+  if (mol < 1) molStr = mol.toFixed(2) + ' mol';
+  else molStr = Math.floor(mol).toLocaleString('en-US') + ' mol';
+  return `${choStr} (${molStr})`;
+}
+
+function fmtSci(x) {
+  if (!isFinite(x) || x <= 0) return "";
+  const exp = Math.floor(Math.log10(x));
+  if (exp < 6) return "";
+  const mant = x / Math.pow(10, exp);
+  const m = mant.toFixed(2);
+  return `${m}×10${toSuperscript(String(exp))}`;
+}
+
+function fmtBig(x) {
+  const i = fmtInt(x);
+  const s = fmtSci(x);
+  return s ? `${i} (${s})` : i;
+}
+
+function fmtSmallInt(x) {
+  if (!isFinite(x)) return "∞";
+  return Math.floor(x).toLocaleString('en-US');
+}
+
+// ===== f(n) = 1 + n + n(n-1)(n-2) * 1.5^n =====
+function fNumber(n) {
+  if (n < 3) return 1 + n;
+  return 1 + n + n * (n - 1) * (n - 2) * Math.pow(1.5, n);
+}
+
+// ===== Ease =====
+function easeOutBack(t) {
+  const c1 = 1.70158;
+  const c3 = c1 + 1;
+  return 1 + c3 * Math.pow(t - 1, 3) + c1 * Math.pow(t - 1, 2);
+}
+
+// ===== Power toggle =====
+let powerMode = false;
+function getMaxBiscuits() { return powerMode ? 10000 : 500; }
+
+// ===== State =====
+let state;
+let biscuits = [];
+let particles = [];
+
+function newState() {
+  return {
+    t: 0,
+    n: 0,
+    N: 1,
+    R: R0,
+    v: 0,
+    T: T_BASE,
+    running: false,
+    finished: false,
+    fusion: false,
+    fusionSoundCount: 0,
+    milestones: {
+      fusion: false,
+      rprocess: false,
+      oganesson: false,
+      universe: false,
+      bh: false,
+    },
+    score: 0,
+  };
+}
+
+state = newState();
+
+// ===== Derived =====
+function computeV() { return (4 / 3) * Math.PI * Math.pow(state.R, 3); }
+function computeT() { return T_BASE * Math.pow(state.N, 2) / Math.pow(state.R / R0, 2); }
+function computeRho() { return state.N * M_B / computeV(); }
+function computeP() { return K_P * computeRho() * state.T; }
+function computeScore() { return computeP() * state.T * computeV() * state.N * 1e-72; }
+
+// ===== Audio =====
+let audioCtx = null;
+function ensureAudio() {
+  if (!audioCtx) {
+    try {
+      audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    } catch (e) { audioCtx = null; }
+  }
+  if (audioCtx && audioCtx.state === 'suspended') audioCtx.resume();
+  return audioCtx;
+}
+
+function playClick() {
+  const ac = ensureAudio();
+  if (!ac) return;
+  const t = ac.currentTime;
+  const noiseBuf = ac.createBuffer(1, Math.floor(ac.sampleRate * 0.03), ac.sampleRate);
+  const data = noiseBuf.getChannelData(0);
+  for (let i = 0; i < data.length; i++) {
+    data[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / data.length, 6);
+  }
+  const noise = ac.createBufferSource();
+  noise.buffer = noiseBuf;
+
+  const hp = ac.createBiquadFilter();
+  hp.type = 'highpass';
+  hp.frequency.value = 1200;
+
+  const ng = ac.createGain();
+  ng.gain.setValueAtTime(0.35, t);
+  ng.gain.exponentialRampToValueAtTime(0.001, t + 0.04);
+
+  noise.connect(hp).connect(ng).connect(ac.destination);
+  noise.start(t);
+  noise.stop(t + 0.05);
+
+  const osc = ac.createOscillator();
+  const og = ac.createGain();
+  osc.type = 'triangle';
+  osc.frequency.setValueAtTime(1800, t);
+  osc.frequency.exponentialRampToValueAtTime(600, t + 0.04);
+  og.gain.setValueAtTime(0.18, t);
+  og.gain.exponentialRampToValueAtTime(0.001, t + 0.05);
+  osc.connect(og).connect(ac.destination);
+  osc.start(t);
+  osc.stop(t + 0.06);
+}
+
+function playHydrogenBomb(volumeScale = 1.0) {
+  const ac = ensureAudio();
+  if (!ac) return;
+  const t = ac.currentTime;
+  const noiseBuf = ac.createBuffer(1, Math.floor(ac.sampleRate * 2.0), ac.sampleRate);
+  const data = noiseBuf.getChannelData(0);
+  for (let i = 0; i < data.length; i++) {
+    const env = Math.pow(1 - i / data.length, 1.5);
+    data[i] = (Math.random() * 2 - 1) * env;
+  }
+  const noise = ac.createBufferSource();
+  noise.buffer = noiseBuf;
+
+  const lp = ac.createBiquadFilter();
+  lp.type = 'lowpass';
+  lp.frequency.setValueAtTime(4000, t);
+  lp.frequency.exponentialRampToValueAtTime(300, t + 1.8);
+
+  const ng = ac.createGain();
+  ng.gain.setValueAtTime(0.0001, t);
+  ng.gain.exponentialRampToValueAtTime(0.7 * volumeScale, t + 0.05);
+  ng.gain.exponentialRampToValueAtTime(0.001, t + 1.8);
+
+  noise.connect(lp).connect(ng).connect(ac.destination);
+  noise.start(t);
+  noise.stop(t + 2.0);
+
+  const osc = ac.createOscillator();
+  const og = ac.createGain();
+  osc.type = 'sine';
+  osc.frequency.setValueAtTime(90, t);
+  osc.frequency.exponentialRampToValueAtTime(35, t + 1.2);
+  og.gain.setValueAtTime(0.6 * volumeScale, t);
+  og.gain.exponentialRampToValueAtTime(0.001, t + 1.5);
+  osc.connect(og).connect(ac.destination);
+  osc.start(t);
+  osc.stop(t + 1.6);
+}
+
+function playBigBang() {
+  const ac = ensureAudio();
+  if (!ac) return;
+  const t = ac.currentTime;
+  const noiseBuf = ac.createBuffer(1, Math.floor(ac.sampleRate * 3.0), ac.sampleRate);
+  const data = noiseBuf.getChannelData(0);
+  for (let i = 0; i < data.length; i++) {
+    const env = Math.pow(1 - i / data.length, 0.8);
+    data[i] = (Math.random() * 2 - 1) * env * (1 + 0.3 * Math.sin(i * 0.01));
+  }
+  const noise = ac.createBufferSource();
+  noise.buffer = noiseBuf;
+
+  const bp = ac.createBiquadFilter();
+  bp.type = 'bandpass';
+  bp.frequency.setValueAtTime(200, t);
+  bp.frequency.exponentialRampToValueAtTime(6000, t + 0.5);
+  bp.frequency.exponentialRampToValueAtTime(200, t + 2.8);
+  bp.Q.value = 0.7;
+
+  const ng = ac.createGain();
+  ng.gain.setValueAtTime(0.0001, t);
+  ng.gain.exponentialRampToValueAtTime(1.0, t + 0.03);
+  ng.gain.exponentialRampToValueAtTime(0.001, t + 2.8);
+
+  noise.connect(bp).connect(ng).connect(ac.destination);
+  noise.start(t);
+  noise.stop(t + 3.0);
+
+  const osc = ac.createOscillator();
+  const og = ac.createGain();
+  osc.type = 'sine';
+  osc.frequency.setValueAtTime(120, t);
+  osc.frequency.exponentialRampToValueAtTime(20, t + 2.0);
+  og.gain.setValueAtTime(0.9, t);
+  og.gain.exponentialRampToValueAtTime(0.001, t + 2.5);
+  osc.connect(og).connect(ac.destination);
+  osc.start(t);
+  osc.stop(t + 2.6);
+
+  const cbuf = ac.createBuffer(1, Math.floor(ac.sampleRate * 1.5), ac.sampleRate);
+  const cdata = cbuf.getChannelData(0);
+  for (let i = 0; i < cdata.length; i++) {
+    cdata[i] = (Math.random() < 0.002) ? (Math.random() * 2 - 1) : 0;
+  }
+  const csrc = ac.createBufferSource();
+  csrc.buffer = cbuf;
+  const cg = ac.createGain();
+  cg.gain.setValueAtTime(0.5, t);
+  cg.gain.exponentialRampToValueAtTime(0.001, t + 1.5);
+  csrc.connect(cg).connect(ac.destination);
+  csrc.start(t);
+  csrc.stop(t + 1.6);
+}
+
+function playBlackHole() {
+  const ac = ensureAudio();
+  if (!ac) return;
+  const t = ac.currentTime;
+  const sub = ac.createOscillator();
+  const sg = ac.createGain();
+  sub.type = 'sine';
+  sub.frequency.setValueAtTime(90, t);
+  sub.frequency.exponentialRampToValueAtTime(25, t + 1.6);
+  sg.gain.setValueAtTime(0.6, t);
+  sg.gain.exponentialRampToValueAtTime(0.001, t + 1.6);
+  sub.connect(sg).connect(ac.destination);
+  sub.start(t);
+  sub.stop(t + 1.7);
+}
+
+// ===== Input =====
+function knock() {
+  if (!state.running || state.finished) return;
+
+  state.n++;
+  const N_old = state.N;
+  const N_new = fNumber(state.n);
+  const dN = N_new - N_old;
+  state.N = N_new;
+  state.T = computeT();
+  state.score = computeScore();
+
+  addBiscuits(dN);
+  updateLyric();
+  checkMilestones();
+  playClick();
+
+  // After the first fusion trigger, every knock plays fusion at 20%
+  if (state.fusion && state.fusionSoundCount > 0) {
+    playHydrogenBomb(0.2);
+  }
+}
+
+window.addEventListener('keydown', (e) => {
+  if (e.code === 'Space') { e.preventDefault(); knock(); }
+});
+window.addEventListener('mousedown', (e) => {
+  if (e.button === 0 && !e.target.closest('#start-screen') && !e.target.closest('#about-overlay') && !e.target.closest('#power-toggle')) knock();
+});
+
+// ===== Visual =====
+function addBiscuits(count) {
+  const cx = cssW / 2;
+  const cy = cssH / 2;
+  const cloudR = Math.min(cssW, cssH) * 0.14;
+  const maxB = getMaxBiscuits();
+  const room = maxB - biscuits.length;
+  const add = Math.min(count, room);
+
+  for (let i = 0; i < add; i++) {
+    const angle = Math.random() * Math.PI * 2;
+    const dist = Math.random() * cloudR;
+    biscuits.push({
+      x: cx + Math.cos(angle) * dist,
+      y: cy + Math.sin(angle) * dist,
+      r: 7 + Math.random() * 6,
+      p: 0,
+      rot: Math.random() * Math.PI * 2,
+      vx: (Math.random() - 0.5) * 1.2,
+      vy: (Math.random() - 0.5) * 1.2,
+    });
+  }
+
+  if (count > add) {
+    const burst = Math.min(count - add, 50);
+    for (let i = 0; i < burst; i++) {
+      const angle = Math.random() * Math.PI * 2;
+      const speed = 80 + Math.random() * 400;
+      particles.push({
+        x: cx, y: cy,
+        vx: Math.cos(angle) * speed,
+        vy: Math.sin(angle) * speed,
+        life: 1,
+        r: 1.5 + Math.random() * 2.5,
+      });
+    }
+  }
+}
+
+function drawBiscuit(r, white) {
+  if (white) {
+    ctx.fillStyle = 'rgba(255,255,255,0.95)';
+    ctx.shadowColor = '#fff';
+    ctx.shadowBlur = 16;
+    ctx.beginPath();
+    ctx.arc(0, 0, r, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.shadowBlur = 0;
+    ctx.shadowColor = 'transparent';
+  } else {
+    ctx.fillStyle = '#d4a056';
+    ctx.beginPath();
+    ctx.arc(0, 0, r, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = '#8b6914';
+    ctx.lineWidth = 1.5;
+    ctx.stroke();
+    ctx.fillStyle = '#5a3a1a';
+    for (let i = 0; i < 4; i++) {
+      const a = (i / 4) * Math.PI * 2 + 0.7;
+      const d = r * 0.42;
+      ctx.beginPath();
+      ctx.arc(Math.cos(a) * d, Math.sin(a) * d, r * 0.16, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+}
+
+function draw() {
+  ctx.clearRect(0, 0, cssW, cssH);
+
+  const bg = ctx.createRadialGradient(cssW/2, cssH/2, 0, cssW/2, cssH/2, Math.max(cssW, cssH));
+  bg.addColorStop(0, '#141428');
+  bg.addColorStop(1, '#05050f');
+  ctx.fillStyle = bg;
+  ctx.fillRect(0, 0, cssW, cssH);
+
+  const cx = cssW / 2;
+  const cy = cssH / 2;
+
+  const pocketR = Math.min(cssW, cssH) * 0.22;
+  ctx.strokeStyle = 'rgba(180,150,100,0.25)';
+  ctx.lineWidth = 2.5;
+  ctx.setLineDash([10, 9]);
+  ctx.beginPath();
+  ctx.arc(cx, cy, pocketR, 0, Math.PI * 2);
+  ctx.stroke();
+  ctx.setLineDash([]);
+
+  if (state.fusion) {
+    const intensity = Math.min(1, Math.log10(state.N + 1) / 18);
+    const glowR = Math.min(cssW, cssH) * (0.2 + 0.25 * intensity);
+    const g = ctx.createRadialGradient(cx, cy, 0, cx, cy, glowR);
+    g.addColorStop(0, `rgba(255,255,255,${0.25 + 0.5 * intensity})`);
+    g.addColorStop(0.4, `rgba(180,220,255,${0.15 + 0.25 * intensity})`);
+    g.addColorStop(1, 'rgba(255,255,255,0)');
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, cssW, cssH);
+  }
+
+  const white = state.fusion;
+  const scale = powerMode && biscuits.length > 500 ? 0.55 : 1;
+  for (const b of biscuits) {
+    ctx.save();
+    ctx.translate(b.x, b.y);
+    ctx.rotate(b.rot);
+    const s = easeOutBack(Math.min(1, b.p)) * scale;
+    ctx.scale(s, s);
+    drawBiscuit(b.r, white);
+    ctx.restore();
+  }
+
+  for (const p of particles) {
+    ctx.globalAlpha = Math.max(0, p.life);
+    ctx.fillStyle = state.fusion ? '#ffffff' : '#ffcc66';
+    ctx.beginPath();
+    ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.globalAlpha = 1;
+}
+
+// ===== Update =====
+function update(dt) {
+  if (!state.running || state.finished) return;
+
+  state.t += dt;
+  if (state.t >= GAME_TIME) {
+    state.t = GAME_TIME;
+    endGame();
+    return;
+  }
+
+  const a = K_A * state.N / (state.R * state.R);
+  state.v = Math.min(state.v + a * dt, C_LIGHT);
+  state.R += state.v * dt;
+
+  state.T = computeT();
+  state.score = computeScore();
+
+  checkMilestones();
+
+  const cx = cssW / 2;
+  const cy = cssH / 2;
+  const maxDist = Math.max(cssW, cssH) * 0.6;
+
+  for (const b of biscuits) {
+    b.p = Math.min(1, b.p + dt * 5);
+    b.x += b.vx;
+    b.y += b.vy;
+    b.vx *= 0.995;
+    b.vy *= 0.995;
+
+    const dx = b.x - cx;
+    const dy = b.y - cy;
+    const dist = Math.sqrt(dx * dx + dy * dy);
+    if (dist > maxDist) {
+      const angle = Math.random() * Math.PI * 2;
+      const d = Math.random() * Math.min(cssW, cssH) * 0.14;
+      b.x = cx + Math.cos(angle) * d;
+      b.y = cy + Math.sin(angle) * d;
+      b.vx = (Math.random() - 0.5) * 1.2;
+      b.vy = (Math.random() - 0.5) * 1.2;
+      b.p = 0;
+    }
+  }
+  for (const p of particles) {
+    p.x += p.vx * dt;
+    p.y += p.vy * dt;
+    p.vx *= 0.97;
+    p.vy *= 0.97;
+    p.life -= dt * 2.2;
+  }
+  particles = particles.filter(p => p.life > 0);
+}
+
+// ===== Milestones =====
+function checkMilestones() {
+  const T = state.T;
+  const m = state.milestones;
+
+  if (!m.fusion && T > 1e9) {
+    m.fusion = true;
+    state.fusion = true;
+    showMilestone('核融合発生！');
+    flash();
+    playHydrogenBomb(1.0);
+    state.fusionSoundCount++;
+  }
+  if (!m.rprocess && T > 1e10) {
+    m.rprocess = true;
+    showMilestone('rプロセス達成！太陽に勝った！');
+  }
+  if (!m.oganesson && T > 1e13) {
+    m.oganesson = true;
+    showMilestone('未知の元素達成！全人類に勝った！');
+  }
+  if (!m.universe && T > 1e32) {
+    m.universe = true;
+    showMilestone('新宇宙！ビックバン、再び');
+    flash();
+    playBigBang();
+  }
+
+  if (!m.bh) {
+    const E_th = state.N * KB * T;
+    const M_eff = state.N * M_B + E_th / (C_LIGHT * C_LIGHT);
+    const Q_total = state.N * Q_B;
+    if (G * M_eff * M_eff > KE * Q_total * Q_total) {
+      m.bh = true;
+      showMilestone('宇宙の神、ブラックホール達成！');
+      flash();
+      playBlackHole();
+    }
+  }
+}
+
+// ===== UI =====
+let milestoneTimer = null;
+function showMilestone(text) {
+  const el = document.getElementById('milestone');
+  el.textContent = text;
+  el.classList.add('show');
+  clearTimeout(milestoneTimer);
+  milestoneTimer = setTimeout(() => el.classList.remove('show'), 2200);
+}
+
+function flash() {
+  const el = document.getElementById('flash');
+  el.style.opacity = '1';
+  setTimeout(() => { el.style.opacity = '0'; }, 120);
+}
+
+function updateLyric() {
+  const n = state.n;
+  let lyric;
+  if (n === 0) lyric = 'ポケットの中にはビスケットが1つ';
+  else if (n === 1) lyric = 'ポケットを叩くとビスケットは2つ';
+  else lyric = `もう一つ叩くとビスケットは${fmtCount(state.N)}つ`;
+  document.getElementById('lyric').textContent = lyric;
+}
+
+function updateUI() {
+  document.getElementById('score').textContent = fmtScore(state.score);
+  document.getElementById('knocks').textContent = fmtSmallInt(state.n);
+  document.getElementById('count').textContent = fmtCount(state.N);
+  document.getElementById('temp').textContent = fmtUnit(state.T, 24, 'YK');
+  document.getElementById('pressure').textContent = fmtUnit(computeP(), 24, 'YPa');
+  document.getElementById('volume').textContent = fmtUnit(computeV(), 12, 'Tm³');
+  document.getElementById('timer').textContent = (GAME_TIME - state.t).toFixed(1);
+}
+// ===== High score (cookie) =====
+function getHighScore() {
+  const m = document.cookie.match(/(?:^|;\s*)fushigiPocketHigh=([^;]+)/);
+  if (!m) return null;
+  const v = parseFloat(decodeURIComponent(m[1]));
+  return isFinite(v) ? v : null;
+}
+function setHighScore(v) {
+  document.cookie = `fushigiPocketHigh=${encodeURIComponent(v)}; max-age=${400*24*60*60}; path=/; SameSite=Lax`;
+}
+
+// ===== Flow =====
+function startGame() {
+  ensureAudio();
+  state = newState();
+  biscuits = [];
+  particles = [];
+  state.running = true;
+
+  document.getElementById('start-screen').style.display = 'none';
+  document.getElementById('milestone').classList.remove('show');
+  document.getElementById('flash').style.opacity = '0';
+  document.getElementById('lyric').textContent = 'ポケットの中にはビスケットが1つ';
+  document.getElementById('best-row').style.display = 'none';
+
+  biscuits.push({
+    x: cssW / 2, y: cssH / 2, r: 12, p: 0, rot: 0, vx: 0, vy: 0,
+  });
+
+  lastTime = performance.now();
+}
+
+function endGame() {
+  state.finished = true;
+  state.running = false;
+  state.score = computeScore();
+
+  const T_final = computeT();
+  const P_final = computeP();
+  const V_final = computeV();
+
+  const prevHigh = getHighScore();
+  const isNewHigh = (prevHigh === null) || (state.score > prevHigh);
+  if (isNewHigh) setHighScore(state.score);
+  const bestAfter = isNewHigh ? state.score : prevHigh;
+
+  const ss = document.getElementById('start-screen');
+  ss.style.display = 'flex';
+  ss.querySelector('h1').textContent = '終了！';
+
+  const resultArea = document.getElementById('result-area');
+  resultArea.innerHTML = `
+  <div class="result-stats">
+    <p><b>スコア:</b> ${fmtScoreResult(state.score)}</p>
+    <p><b>叩いた回数:</b> ${fmtSmallInt(state.n)}</p>
+    <p><b>枚数:</b> ${fmtCount(state.N)}</p>
+    <p><b>温度:</b> ${fmtUnit(T_final, 24, 'YK(𥝱ケルビン)')}</p>
+    <p><b>圧力:</b> ${fmtUnit(P_final, 24, 'YPa(𥝱パスカル)')}</p>
+    <p><b>体積:</b> ${fmtUnit(V_final, 12, 'Tm³(兆立方メートル)')}</p>
+  </div>
+  ${isNewHigh ? '<p class="high-score">🏆 最高記録！</p>' : ''}
+  <p class="best-score">自己ベスト: ${bestAfter === null ? '-' : fmtScore(bestAfter)}</p>
+`;
+
+  const btnRow = ss.querySelector('.btn-row');
+  const shareText = `ふしぎなポケット(物理)でスコア ${fmtScore(state.score)} を記録！叩いた回数 ${state.n} 回`;
+  const tweetUrl = `https://twitter.com/intent/tweet?text=${encodeURIComponent(shareText)}&url=${encodeURIComponent(window.location.href)}`;
+
+  btnRow.innerHTML = `
+    <button id="start-btn">もう一度</button>
+    <button class="tweet" id="tweet-btn">Xに投稿</button>
+    <button class="secondary" id="about-btn">このゲームについて</button>
+    <button class="secondary" id="home-btn">ホーム</button>
+  `;
+
+  document.getElementById('start-btn').addEventListener('click', startGame);
+  document.getElementById('tweet-btn').addEventListener('click', () => {
+    window.open(tweetUrl, '_blank', 'noopener');
+  });
+  document.getElementById('about-btn').addEventListener('click', () => {
+    document.getElementById('about-overlay').classList.add('show');
+  });
+  document.getElementById('home-btn').addEventListener('click', () => {
+    window.location.href = '../index.html';
+  });
+
+  document.getElementById('lyric').textContent = '';
+  document.getElementById('timer').textContent = '0.0';
+}
+
+// ===== Loop =====
+let lastTime = performance.now();
+
+function loop(now) {
+  const dt = Math.min((now - lastTime) / 1000, 0.1);
+  lastTime = now;
+  update(dt);
+  draw();
+  updateUI();
+  requestAnimationFrame(loop);
+}
+requestAnimationFrame(loop);
+
+// ===== Buttons =====
+document.getElementById('start-btn').addEventListener('mousedown', (e) => e.stopPropagation());
+document.getElementById('start-btn').addEventListener('click', startGame);
+
+document.getElementById('about-close').addEventListener('click', () => {
+  document.getElementById('about-overlay').classList.remove('show');
+});
+
+const powerBtn = document.getElementById('power-toggle');
+powerBtn.addEventListener('mousedown', (e) => e.stopPropagation());
+powerBtn.addEventListener('click', (e) => {
+  e.stopPropagation();
+  powerMode = !powerMode;
+  powerBtn.classList.toggle('on', powerMode);
+  powerBtn.textContent = powerMode ? '俺の端末スゲー、かかってこいや (ON)' : '俺の端末スゲー、かかってこいや';
+});
+</script>
+</body>
+</html>
