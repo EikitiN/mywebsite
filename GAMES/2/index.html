@@ -1189,7 +1189,7 @@ function endGame() {
 `;
 
   const btnRow = ss.querySelector('.btn-row');
-  const shareText = `#ふしぎなポケット(物理) ふしぎなポケット(物理)でスコア ${fmtScore(state.score)} を記録！叩いた回数 ${state.n} 回`;
+  const shareText = `#ふしぎなポケット物理 ふしぎなポケット(物理)でスコア ${fmtScore(state.score)} を記録！叩いた回数 ${state.n} 回`;
   const tweetUrl = `https://twitter.com/intent/tweet?text=${encodeURIComponent(shareText)}&url=${encodeURIComponent(window.location.href)}`;
 
   btnRow.innerHTML = `
