@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <script async src="https://www.googletagmanager.com/gtm.js?id=GTM-5H5H7H3T"></script>
+    <script>
+        window.dataLayer = window.dataLayer || [];
+        function gtag(){dataLayer.push(arguments);}
+        gtag('js', new Date());
+    </script>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <link rel="icon" type="image/png" href="/mywebsite/root-files/favicon.png">
+    <link rel="stylesheet" href="/mywebsite/css/style.css">
+    <link rel="stylesheet" href="css/substyle.css">
+    <link rel="apple-touch-icon" href="/mywebsite/root-files/favicon.png">
+
+    <meta property="og:prefix" content="og: https://ogp.me/ns#">
+    <meta property="og:type" content="website">
+    <meta property="og:image" content="https://eikitin.github.io/mywebsite/root-files/placeholder-image.png">
+    <meta property="og:site_name" content="えいきちのウェブサイト">
+    <meta name="twitter:card" content="summary_large_image">
+    <meta name="twitter:site" content="@ussdr_uesdr">
+    <meta name="robots" content="noindex">
+
+    <meta property="og:url" content="https://eikitin.github.io/mywebsite/404.html">
+    <meta property="og:description" content="404ページ">
+    <meta property="og:title" content="404ページ">
+    <title></title>
+    <script type="application/json" id="page-meta">
+        {
+            "summary": "404ページ",
+            "category": "エラー",
+            "tags": ["エラー", "404"],
+            "created": "2026/12/20",
+            "top-title": "404<wbr> Page<wbr> Not<wbr> Found",
+            "back-category": ""
+        }
+    </script>
+</head>
+<body>
+    <div id="header-container"></div>
+    <div class="main" id="main">
+        <p>お探しのページは見つかりませんでした。</p>
+        <h3>検索したいキーワードを入力</h3>
+        <input id="keywords" value=""><button id="go">検索</button>
+        <div id="output"></div>
+        <button class="disp-button disp-none" id="next_disp">続きを表示</button>
+        <button class="disp-button disp-none" id="other_disp">すべて表示</button>
+    </div>
+    <div id="footer-container"></div>
+
+    <script src="/mywebsite/JavaScript/AllPages.js"></script>
+    <script type="module" src="JavaScript/search.js"></script>
+</body>
+</html>
