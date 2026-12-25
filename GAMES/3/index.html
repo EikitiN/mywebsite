@@ -1,0 +1,1287 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>ソ連崩壊回避ゲーム</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  html, body {
+    width: 100%; height: 100%;
+    overflow: hidden;
+    background: #090608;
+    color: #f5efe6;
+    font-family: 'Hiragino Mincho ProN', 'Yu Mincho', 'Hiragino Sans', 'Meiryo', serif;
+    user-select: none;
+    -webkit-user-select: none;
+    touch-action: manipulation;
+    position: fixed;
+    inset: 0;
+  }
+  #canvas {
+    display: block;
+    width: 100%;
+    height: 100%;
+  }
+
+  /* HUD */
+  #hud {
+    position: fixed;
+    top: 0; left: 0; right: 0;
+    padding: 10px 14px;
+    display: none;
+    justify-content: space-between;
+    align-items: flex-start;
+    z-index: 15;
+    pointer-events: none;
+    text-shadow: 0 2px 8px rgba(0,0,0,0.95);
+  }
+  #hud.show { display: flex; }
+  .clock-box {
+    background: rgba(15, 8, 10, 0.78);
+    border: 1px solid rgba(255, 204, 0, 0.45);
+    border-radius: 6px;
+    padding: 6px 10px;
+  }
+  .clock-label {
+    font-size: 10px;
+    color: #d8b46c;
+    letter-spacing: 0.08em;
+    font-family: sans-serif;
+  }
+  .clock-time {
+    font-size: 17px;
+    font-weight: bold;
+    color: #ffdf70;
+    font-variant-numeric: tabular-nums;
+    margin-top: 2px;
+  }
+  .phase-badge {
+    margin-top: 4px;
+    font-size: 11px;
+    color: #ff9988;
+    font-family: sans-serif;
+  }
+
+  .gauge-box {
+    background: rgba(15, 8, 10, 0.78);
+    border: 1px solid rgba(255, 204, 0, 0.45);
+    border-radius: 6px;
+    padding: 6px 10px;
+    width: 178px;
+    text-align: right;
+  }
+  .gauge-box.danger {
+    border-color: rgba(120, 180, 255, 0.85);
+    background: rgba(12, 18, 36, 0.84);
+  }
+  .gauge-title {
+    font-size: 11px;
+    color: #f0d8a8;
+    font-family: sans-serif;
+    margin-bottom: 4px;
+  }
+  .gauge-box.danger .gauge-title {
+    color: #9ec5ff;
+  }
+  .gauge-track {
+    width: 100%;
+    height: 10px;
+    background: #1b2845;
+    border-radius: 5px;
+    overflow: hidden;
+    border: 1px solid rgba(255,255,255,0.2);
+  }
+  .gauge-fill {
+    height: 100%;
+    width: 100%;
+    background: linear-gradient(90deg, #b80000, #ff3300, #ffcc00);
+    transition: width 0.06s linear;
+  }
+  .gauge-fill.russia-mode {
+    background: linear-gradient(90deg, #ffffff, #1e64d8, #e52521);
+  }
+  .wave-info {
+    margin-top: 4px;
+    font-size: 10px;
+    color: #aaa;
+    font-family: sans-serif;
+  }
+
+  /* Controls */
+  #control-panel {
+    position: fixed;
+    left: 0; right: 0; bottom: 18px;
+    display: none;
+    flex-direction: column;
+    align-items: center;
+    gap: 8px;
+    z-index: 20;
+    pointer-events: none;
+  }
+  #control-panel.show { display: flex; }
+
+  #mash-btn {
+    pointer-events: auto;
+    width: min(310px, 84vw);
+    height: 74px;
+    border-radius: 14px;
+    border: 3px solid #ffd54f;
+    background: radial-gradient(circle at 30% 25%, #e51c1c, #8c0000);
+    color: #ffe680;
+    font-size: 24px;
+    font-weight: bold;
+    letter-spacing: 0.12em;
+    box-shadow: 0 6px 0 #4a0000, 0 10px 25px rgba(220, 20, 20, 0.55);
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    transition: transform 0.04s, box-shadow 0.04s;
+  }
+  #mash-btn:active, #mash-btn.pressed {
+    transform: translateY(4px) scale(0.98);
+    box-shadow: 0 2px 0 #4a0000, 0 4px 12px rgba(255, 204, 0, 0.6);
+  }
+  #mash-hint {
+    font-size: 11px;
+    color: rgba(255, 235, 190, 0.8);
+    text-shadow: 0 1px 4px #000;
+    font-family: sans-serif;
+  }
+
+  /* Prologue caption */
+  #caption-layer {
+    position: fixed;
+    left: 0; right: 0; bottom: 34px;
+    padding: 0 18px;
+    display: none;
+    flex-direction: column;
+    align-items: center;
+    z-index: 25;
+    pointer-events: none;
+  }
+  #caption-layer.show { display: flex; }
+  #caption-date {
+    font-size: 13px;
+    color: #ffd54f;
+    background: rgba(120, 0, 0, 0.82);
+    border: 1px solid #ffd54f;
+    padding: 3px 12px;
+    border-radius: 4px;
+    margin-bottom: 10px;
+    letter-spacing: 0.08em;
+    font-family: sans-serif;
+  }
+  #caption-box {
+    max-width: 560px;
+    width: 100%;
+    background: rgba(8, 6, 8, 0.84);
+    border-top: 2px solid #cc1111;
+    border-bottom: 2px solid #cc1111;
+    padding: 14px 18px;
+    text-align: center;
+    font-size: 16px;
+    line-height: 1.7;
+    color: #fff6e5;
+    box-shadow: 0 8px 30px rgba(0,0,0,0.85);
+  }
+  #skip-prologue-btn {
+    pointer-events: auto;
+    margin-top: 12px;
+    padding: 6px 14px;
+    font-size: 12px;
+    background: rgba(255,255,255,0.12);
+    color: #ddd;
+    border: 1px solid rgba(255,255,255,0.3);
+    border-radius: 6px;
+    cursor: pointer;
+    font-family: sans-serif;
+  }
+
+  /* Flash / Whiteout overlay */
+  #flash-overlay {
+    position: fixed;
+    inset: 0;
+    background: #fff;
+    opacity: 0;
+    pointer-events: none;
+    z-index: 35;
+  }
+
+  /* Start & Ending screens */
+  .screen-overlay {
+    position: fixed;
+    inset: 0;
+    z-index: 50;
+    display: none;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 24px;
+    text-align: center;
+    background: radial-gradient(circle at center, rgba(65, 8, 8, 0.94), rgba(8, 4, 6, 0.98));
+  }
+  .screen-overlay.show { display: flex; }
+
+  .emblem {
+    font-size: 54px;
+    color: #ffd54f;
+    text-shadow: 0 0 24px rgba(255, 200, 0, 0.65);
+    margin-bottom: 8px;
+  }
+  .screen-overlay h1 {
+    font-size: clamp(28px, 6vw, 40px);
+    color: #ffd54f;
+    text-shadow: 0 3px 16px rgba(200, 0, 0, 0.8);
+    letter-spacing: 0.1em;
+    margin-bottom: 14px;
+  }
+  .screen-overlay p {
+    max-width: 520px;
+    font-size: 14px;
+    line-height: 1.8;
+    color: #eadcc8;
+    margin: 4px 0;
+  }
+  .primary-btn {
+    margin-top: 22px;
+    padding: 14px 42px;
+    font-size: 19px;
+    font-weight: bold;
+    color: #260000;
+    background: linear-gradient(180deg, #ffe066, #ffb300);
+    border: 2px solid #fff0a8;
+    border-radius: 10px;
+    cursor: pointer;
+    letter-spacing: 0.1em;
+    box-shadow: 0 0 24px rgba(255, 190, 0, 0.45);
+  }
+  .secondary-btn {
+    margin-top: 10px;
+    padding: 10px 26px;
+    font-size: 14px;
+    font-weight: bold;
+    color: #fff;
+    background: #1d9bf0;
+    border: none;
+    border-radius: 8px;
+    cursor: pointer;
+    font-family: sans-serif;
+  }
+  .audio-picker-wrap {
+    margin-top: 14px;
+    font-size: 12px;
+    color: #e8cfa0;
+    font-family: sans-serif;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 5px;
+  }
+  .audio-picker-label {
+    display: inline-block;
+    padding: 6px 14px;
+    background: rgba(255, 213, 79, 0.14);
+    border: 1px solid rgba(255, 213, 79, 0.55);
+    border-radius: 6px;
+    color: #ffe082;
+    cursor: pointer;
+  }
+  .audio-picker-label:hover {
+    background: rgba(255, 213, 79, 0.24);
+  }
+  .audio-file-name {
+    font-size: 11px;
+    color: #bbb;
+  }
+
+  /* 1922 Ending card */
+  #ending-screen {
+    background: radial-gradient(circle at center, rgba(145, 12, 12, 0.96), rgba(35, 3, 3, 0.99));
+  }
+  .congress-banner {
+    border: 2px solid #ffd54f;
+    background: rgba(90, 0, 0, 0.75);
+    padding: 16px 20px;
+    border-radius: 10px;
+    max-width: 540px;
+    width: 100%;
+    margin: 12px 0;
+    box-shadow: 0 0 30px rgba(255, 204, 0, 0.25);
+  }
+  .congress-title {
+    font-size: clamp(16px, 4.1vw, 22px);
+    font-weight: bold;
+    color: #ffe066;
+    letter-spacing: 0.04em;
+    margin-bottom: 6px;
+  }
+  .congress-date {
+    font-size: 13px;
+    color: #ffbbbb;
+    margin-bottom: 10px;
+    font-family: sans-serif;
+  }
+  .victory-tag {
+    display: inline-block;
+    margin-top: 8px;
+    padding: 6px 18px;
+    background: #ffd54f;
+    color: #6b0000;
+    font-weight: bold;
+    font-size: 18px;
+    border-radius: 6px;
+    letter-spacing: 0.12em;
+  }
+</style>
+</head>
+<body>
+
+<canvas id="canvas"></canvas>
+<div id="flash-overlay"></div>
+
+<!-- HUD -->
+<div id="hud">
+  <div class="clock-box">
+    <div class="clock-label">MOSCOW TIME (MSK)</div>
+    <div class="clock-time" id="hud-clock">1991/12/25 19:32:00</div>
+    <div class="phase-badge" id="hud-phase">第1段階：旗降下阻止（19:33まで耐えろ）</div>
+  </div>
+  <div class="gauge-box" id="gauge-box">
+    <div class="gauge-title" id="hud-gauge-title">ソ連国旗 掲揚率 <b id="hud-flag-pct">100</b>%</div>
+    <div class="gauge-track"><div class="gauge-fill" id="hud-flag-bar"></div></div>
+    <div class="wave-info" id="hud-wave">対抗勢力：降下作業開始</div>
+  </div>
+</div>
+
+<!-- Mash Button -->
+<div id="control-panel">
+  <button id="mash-btn">☭ ソ連存続 ☭</button>
+  <div id="mash-hint">連打（または Space キー）で赤旗を引き上げろ！</div>
+</div>
+
+<!-- Prologue Captions -->
+<div id="caption-layer">
+  <div id="caption-date">1991/12/24 (MSK)</div>
+  <div id="caption-box">クレムリンのてっぺんには、まだソ連国旗が翻っている。</div>
+  <button id="skip-prologue-btn">プロローグをスキップ ▶</button>
+</div>
+
+<!-- Start Screen -->
+<div id="start-screen" class="screen-overlay show">
+  <div class="emblem">☭</div>
+  <h1>ソ連崩壊回避ゲーム</h1>
+  <p>1991年12月25日 19時32分 モスクワ時間。</p>
+  <p>クレムリンから降ろされゆくソビエト連邦国旗を連打で死守し、</p>
+  <p>歴史の終焉に抗え。</p>
+  <div class="audio-picker-wrap" style="display: none;">
+    <label class="audio-picker-label" for="mp3-input">♪ エンディング用MP3を選択（任意）</label>
+    <input type="file" id="mp3-input" accept="audio/mp3,audio/mpeg,audio/*" style="display:none;">
+    <div class="audio-file-name" id="mp3-file-name">未選択（既定パス / 内蔵音源を使用）</div>
+  </div>
+  <button class="primary-btn" id="start-btn">歴史に介入する</button>
+</div>
+
+<!-- Ending Screen -->
+<div id="ending-screen" class="screen-overlay">
+  <div class="emblem">☭</div>
+  <h1 id="ending-title">共産主義の勝利</h1>
+  <div class="congress-banner">
+    <div class="congress-date">1922/12/30 — 時空転送完了</div>
+    <div class="congress-title">第1回ソビエト連邦全連邦ソビエト大会</div>
+    <p id="ending-desc"></p>
+    <div class="victory-tag">共産主義の勝利</div>
+  </div>
+  <p id="ending-stats" style="font-size:13px; color:#ffdca8; font-family:sans-serif;"></p>
+  <div class="audio-picker-wrap" style="display: none;">
+    <label class="audio-picker-label" for="mp3-input-end">♪ 自作MP3を読み込んで再生</label>
+    <input type="file" id="mp3-input-end" accept="audio/mp3,audio/mpeg,audio/*" style="display:none;">
+  </div>
+  <button class="primary-btn" id="retry-btn">もう一度歴史をやり直す</button>
+  <button class="secondary-btn" id="share-btn">結果をXに投稿</button>
+</div>
+
+<script>
+// ===== Custom MP3 Settings =====
+// 同じフォルダに配置したMP3ファイル名（例: 'soviet_anthem.mp3'）を指定すると自動で優先再生します
+const ENDING_MP3_URL = 'soviet_anthem.mp3';
+let customMp3ObjectUrl = null;
+let endingAudioEl = null;
+
+function handleMp3Select(file) {
+  if (!file) return;
+  if (customMp3ObjectUrl) {
+    URL.revokeObjectURL(customMp3ObjectUrl);
+  }
+  customMp3ObjectUrl = URL.createObjectURL(file);
+  document.getElementById('mp3-file-name').textContent = `選択中: ${file.name}`;
+  if (game.mode === 'ending') {
+    playEndingMusic();
+  }
+}
+
+document.getElementById('mp3-input').addEventListener('change', (e) => {
+  handleMp3Select(e.target.files[0]);
+});
+document.getElementById('mp3-input-end').addEventListener('change', (e) => {
+  handleMp3Select(e.target.files[0]);
+});
+
+function stopEndingMusic() {
+  if (endingAudioEl) {
+    endingAudioEl.pause();
+    endingAudioEl.currentTime = 0;
+  }
+}
+
+function playEndingMusic() {
+  stopEndingMusic();
+  const srcUrl = customMp3ObjectUrl || ENDING_MP3_URL;
+  if (!srcUrl) {
+    playVictoryAnthemFallback();
+    return;
+  }
+  const audio = new Audio(srcUrl);
+  audio.volume = 0.85;
+  endingAudioEl = audio;
+  audio.play().catch(() => {
+    // 同一フォルダにENDING_MP3_URLが存在しない・再生不可の場合は内蔵音源を鳴らす
+    playVictoryAnthemFallback();
+  });
+}
+
+// ===== Canvas Setup =====
+const canvas = document.getElementById('canvas');
+const ctx = canvas.getContext('2d');
+let W = 0, H = 0;
+
+function resize() {
+  const dpr = window.devicePixelRatio || 1;
+  W = window.innerWidth;
+  H = window.innerHeight;
+  canvas.width = Math.floor(W * dpr);
+  canvas.height = Math.floor(H * dpr);
+  canvas.style.width = W + 'px';
+  canvas.style.height = H + 'px';
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+}
+window.addEventListener('resize', resize);
+resize();
+
+// Prevent pinch zoom
+document.addEventListener('gesturestart', e => e.preventDefault());
+document.addEventListener('touchstart', e => { if (e.touches.length > 1) e.preventDefault(); }, { passive: false });
+
+// ===== Web Audio =====
+let audioCtx = null;
+function ensureAudio() {
+  if (!audioCtx) {
+    try { audioCtx = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) { audioCtx = null; }
+  }
+  if (audioCtx && audioCtx.state === 'suspended') audioCtx.resume();
+  return audioCtx;
+}
+
+function playPushSound(balanceRatio) {
+  const ac = ensureAudio();
+  if (!ac) return;
+  const t = ac.currentTime;
+  const osc = ac.createOscillator();
+  const g = ac.createGain();
+  osc.type = 'triangle';
+  const baseFreq = 210 + balanceRatio * 280;
+  osc.frequency.setValueAtTime(baseFreq, t);
+  osc.frequency.exponentialRampToValueAtTime(baseFreq * 1.35, t + 0.055);
+  g.gain.setValueAtTime(0.18, t);
+  g.gain.exponentialRampToValueAtTime(0.001, t + 0.07);
+  osc.connect(g).connect(ac.destination);
+  osc.start(t);
+  osc.stop(t + 0.08);
+}
+
+function playBellChime() {
+  const ac = ensureAudio();
+  if (!ac) return;
+  const t = ac.currentTime;
+  [523.25, 659.25, 783.99].forEach((freq, idx) => {
+    const osc = ac.createOscillator();
+    const g = ac.createGain();
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(freq, t + idx * 0.14);
+    g.gain.setValueAtTime(0.001, t + idx * 0.14);
+    g.gain.linearRampToValueAtTime(0.16, t + idx * 0.14 + 0.03);
+    g.gain.exponentialRampToValueAtTime(0.001, t + idx * 0.14 + 0.7);
+    osc.connect(g).connect(ac.destination);
+    osc.start(t + idx * 0.14);
+    osc.stop(t + idx * 0.14 + 0.75);
+  });
+}
+
+function playSadChord() {
+  const ac = ensureAudio();
+  if (!ac) return;
+  const t = ac.currentTime;
+  const notes = [146.83, 174.61, 220.00, 293.66];
+  notes.forEach((freq, i) => {
+    const osc = ac.createOscillator();
+    const g = ac.createGain();
+    osc.type = 'sawtooth';
+    const lp = ac.createBiquadFilter();
+    lp.type = 'lowpass';
+    lp.frequency.setValueAtTime(650, t);
+    osc.frequency.setValueAtTime(freq, t);
+    osc.frequency.linearRampToValueAtTime(freq * 0.96, t + 3.2);
+    g.gain.setValueAtTime(0.001, t);
+    g.gain.linearRampToValueAtTime(0.07, t + 0.3 + i * 0.1);
+    g.gain.exponentialRampToValueAtTime(0.001, t + 3.5);
+    osc.connect(lp).connect(g).connect(ac.destination);
+    osc.start(t);
+    osc.stop(t + 3.6);
+  });
+}
+
+function playWarpSound() {
+  const ac = ensureAudio();
+  if (!ac) return;
+  const t = ac.currentTime;
+  const osc = ac.createOscillator();
+  const g = ac.createGain();
+  osc.type = 'sine';
+  osc.frequency.setValueAtTime(180, t);
+  osc.frequency.exponentialRampToValueAtTime(1400, t + 1.8);
+  g.gain.setValueAtTime(0.01, t);
+  g.gain.linearRampToValueAtTime(0.24, t + 1.1);
+  g.gain.exponentialRampToValueAtTime(0.001, t + 2.0);
+  osc.connect(g).connect(ac.destination);
+  osc.start(t);
+  osc.stop(t + 2.1);
+}
+
+function playVictoryAnthemFallback() {
+  const ac = ensureAudio();
+  if (!ac) return;
+  const t = ac.currentTime;
+  const seq = [
+    { f: 392.00, d: 0.25, s: 0.00 },
+    { f: 523.25, d: 0.45, s: 0.26 },
+    { f: 392.00, d: 0.22, s: 0.74 },
+    { f: 440.00, d: 0.22, s: 0.98 },
+    { f: 493.88, d: 0.45, s: 1.22 },
+    { f: 329.63, d: 0.25, s: 1.70 },
+    { f: 329.63, d: 0.25, s: 1.98 },
+    { f: 440.00, d: 0.48, s: 2.26 },
+    { f: 392.00, d: 0.25, s: 2.78 },
+    { f: 349.23, d: 0.25, s: 3.06 },
+    { f: 392.00, d: 0.75, s: 3.34 },
+  ];
+  seq.forEach(n => {
+    const osc = ac.createOscillator();
+    const g = ac.createGain();
+    osc.type = 'triangle';
+    osc.frequency.setValueAtTime(n.f, t + n.s);
+    g.gain.setValueAtTime(0.001, t + n.s);
+    g.gain.linearRampToValueAtTime(0.2, t + n.s + 0.03);
+    g.gain.exponentialRampToValueAtTime(0.001, t + n.s + n.d);
+    osc.connect(g).connect(ac.destination);
+    osc.start(t + n.s);
+    osc.stop(t + n.s + n.d + 0.05);
+  });
+}
+
+// ===== Time & Simulation Constants =====
+const T_PHASE1_END = 60; // 1991/12/25 19:33:00 (現実速度: 60秒)
+const HIST_PHASE2_SECONDS = 4 * 3600 + 27 * 60 + 4 * 86400; // 361620秒
+const TIME_SCALE_PHASE2 = 86400 / 24; // 3600倍速 (24秒で1日)
+const BASE_EPOCH_MS = Date.UTC(1991, 11, 25, 19, 32, 0);
+
+function formatMskDate(histSecondsFrom1932) {
+  const d = new Date(BASE_EPOCH_MS + histSecondsFrom1932 * 1000);
+  const Y = d.getUTCFullYear();
+  const M = String(d.getUTCMonth() + 1).padStart(2, '0');
+  const D = String(d.getUTCDate()).padStart(2, '0');
+  const h = String(d.getUTCHours()).padStart(2, '0');
+  const m = String(d.getUTCMinutes()).padStart(2, '0');
+  const s = String(d.getUTCSeconds()).padStart(2, '0');
+  return `${Y}/${M}/${D} ${h}:${m}:${s}`;
+}
+
+function formatMskJapaneseTitle(histSecondsFrom1932) {
+  const d = new Date(BASE_EPOCH_MS + histSecondsFrom1932 * 1000);
+  const Y = d.getUTCFullYear();
+  const M = d.getUTCMonth() + 1;
+  const D = d.getUTCDate();
+  const h = String(d.getUTCHours()).padStart(2, '0');
+  const m = String(d.getUTCMinutes()).padStart(2, '0');
+  return `${Y}年${M}月${D}日 ${h}時${m}分`;
+}
+
+// ===== Game State =====
+const PROLOGUE_SCENES = [
+  {
+    duration: 3.3,
+    date: '1991/12/24 (MSK)',
+    text: 'クレムリンのてっぺんには、まだソ連国旗が翻っている。',
+    visual: 'kremlin_ussr'
+  },
+  {
+    duration: 3.6,
+    date: '1991/12/24 (MSK)',
+    text: 'エリツィンからの書簡が、ユーリ・ヴォロンツォフをとおして国連事務総長へ届けられる。',
+    visual: 'letter_un'
+  },
+  {
+    duration: 3.5,
+    date: '1991/12/24 (MSK)',
+    text: '安保理常任理事国の地位をRF（ロシア連邦）が引き継ぐ意向が示され、ソ連解体が目前に迫る。',
+    visual: 'un_seat'
+  },
+  {
+    duration: 3.2,
+    date: '1991/12/25 17:00頃 (MSK)',
+    text: 'まだソ連国旗が掲げられている。ゴルバチョフはブッシュ米大統領に電話を入れる。',
+    visual: 'phone_call'
+  },
+  {
+    duration: 3.2,
+    date: '1991/12/25 19:00頃 (MSK)',
+    text: 'ゴルバチョフがソ連大統領辞任を表明。歴史の歯車が動き出す——。',
+    visual: 'resignation'
+  }
+];
+
+let game = {
+  mode: 'title', // 'title' | 'prologue' | 'phase1' | 'phase2' | 'warp_sustain' | 'bad_movie' | 'ending'
+  prologueIdx: 0,
+  prologueTimer: 0,
+
+  // flagBalance:
+  //   1.0 .. 0.0 => ソ連国旗掲揚率 100% .. 0%（ロシア国旗は 0%）
+  //   0.0 .. -1.0 => ソ連国旗掲揚率 0%、ロシア国旗掲揚率 0% .. 100%
+  //  -1.0 到達でロシア国旗掲揚率 100% となりゲームオーバー
+  flagBalance: 1.0,
+  ussrFlagHeight: 1.0,
+  russiaFlagHeight: 0.0,
+
+  realElapsed: 0,
+  histElapsed: 0,
+  collapseHistSeconds: 60,
+  clicks: 0,
+  waveTime: 0,
+  particles: [],
+  snow: [],
+
+  movieTimer: 0,
+  flashAlpha: 0,
+  endingRoute: 'sustain', // 'sustain' | 'founding'
+};
+
+function syncFlagsFromBalance() {
+  if (game.flagBalance >= 0) {
+    game.ussrFlagHeight = Math.min(1, game.flagBalance);
+    game.russiaFlagHeight = 0;
+  } else {
+    game.ussrFlagHeight = 0;
+    game.russiaFlagHeight = Math.min(1, -game.flagBalance);
+  }
+}
+
+// Initialize snow particles
+for (let i = 0; i < 65; i++) {
+  game.snow.push({
+    x: Math.random() * 1600,
+    y: Math.random() * 1000,
+    r: 1 + Math.random() * 2.2,
+    vx: -12 - Math.random() * 18,
+    vy: 25 + Math.random() * 35
+  });
+}
+
+// ===== UI Elements =====
+const hudEl = document.getElementById('hud');
+const hudClock = document.getElementById('hud-clock');
+const hudPhase = document.getElementById('hud-phase');
+const gaugeBox = document.getElementById('gauge-box');
+const hudGaugeTitle = document.getElementById('hud-gauge-title');
+const hudFlagBar = document.getElementById('hud-flag-bar');
+const hudWave = document.getElementById('hud-wave');
+
+const controlPanel = document.getElementById('control-panel');
+const mashBtn = document.getElementById('mash-btn');
+
+const captionLayer = document.getElementById('caption-layer');
+const captionDate = document.getElementById('caption-date');
+const captionBox = document.getElementById('caption-box');
+const skipPrologueBtn = document.getElementById('skip-prologue-btn');
+
+const flashOverlay = document.getElementById('flash-overlay');
+const startScreen = document.getElementById('start-screen');
+const endingScreen = document.getElementById('ending-screen');
+
+// ===== Game Flow Functions =====
+function startPrologue() {
+  ensureAudio();
+  stopEndingMusic();
+  startScreen.classList.remove('show');
+  endingScreen.classList.remove('show');
+  hudEl.classList.remove('show');
+  controlPanel.classList.remove('show');
+
+  game.mode = 'prologue';
+  game.endingRoute = 'sustain';
+  game.prologueIdx = 0;
+  game.prologueTimer = 0;
+  game.flagBalance = 1.0;
+  syncFlagsFromBalance();
+  game.flashAlpha = 0;
+  flashOverlay.style.opacity = '0';
+
+  captionLayer.classList.add('show');
+  skipPrologueBtn.style.display = 'inline-block';
+  updatePrologueCaption();
+  playBellChime();
+}
+
+function updatePrologueCaption() {
+  const sc = PROLOGUE_SCENES[game.prologueIdx];
+  if (!sc) return;
+  captionDate.textContent = sc.date;
+  captionBox.textContent = sc.text;
+}
+
+function startMainGame() {
+  captionLayer.classList.remove('show');
+  hudEl.classList.add('show');
+  controlPanel.classList.add('show');
+
+  game.mode = 'phase1';
+  game.realElapsed = 0;
+  game.histElapsed = 0;
+  game.flagBalance = 0.96; // ソ連国旗掲揚率96%から降下開始
+  syncFlagsFromBalance();
+  game.clicks = 0;
+  game.waveTime = 0;
+  game.particles = [];
+
+  hudPhase.textContent = '第1段階：旗降下阻止（19:33まで耐えろ）';
+  hudPhase.style.color = '#ff9988';
+}
+
+function handleMash() {
+  if (game.mode !== 'phase1' && game.mode !== 'phase2') return;
+  ensureAudio();
+  game.clicks++;
+
+  // ロシア国旗が上がっている最中(flagBalance < 0)はまずロシア国旗を押し下げ、0に戻ってからソ連国旗を引き上げる
+  const gain = (game.mode === 'phase1') ? 0.056 : 0.052;
+  game.flagBalance = Math.min(1.0, game.flagBalance + gain);
+  syncFlagsFromBalance();
+
+  playPushSound((game.flagBalance + 1) * 0.5);
+
+  const activeHeight = game.flagBalance >= 0 ? game.ussrFlagHeight : (1 - game.russiaFlagHeight);
+  for (let i = 0; i < 6; i++) {
+    game.particles.push({
+      x: W * 0.5 + (Math.random() - 0.5) * 40,
+      y: H * 0.25 + (1 - activeHeight) * 140,
+      vx: (Math.random() - 0.5) * 160,
+      vy: -60 - Math.random() * 120,
+      life: 0.55,
+      color: Math.random() < 0.6 ? '#ffd54f' : '#ff3b30'
+    });
+  }
+}
+
+mashBtn.addEventListener('pointerdown', (e) => {
+  e.preventDefault();
+  mashBtn.classList.add('pressed');
+  handleMash();
+});
+mashBtn.addEventListener('pointerup', () => mashBtn.classList.remove('pressed'));
+mashBtn.addEventListener('pointerleave', () => mashBtn.classList.remove('pressed'));
+
+window.addEventListener('keydown', (e) => {
+  if (e.repeat) return;
+  if (e.code === 'Space' || e.code === 'Enter') {
+    if (game.mode === 'phase1' || game.mode === 'phase2') {
+      e.preventDefault();
+      mashBtn.classList.add('pressed');
+      handleMash();
+    }
+  }
+});
+window.addEventListener('keyup', (e) => {
+  if (e.code === 'Space' || e.code === 'Enter') {
+    mashBtn.classList.remove('pressed');
+  }
+});
+
+skipPrologueBtn.addEventListener('click', () => {
+  ensureAudio();
+  startMainGame();
+});
+
+function triggerBadEndMovie() {
+  game.endingRoute = 'founding';
+  game.mode = 'bad_movie';
+  game.movieTimer = 0;
+  game.collapseHistSeconds = game.histElapsed;
+  game.flagBalance = -1.0;
+  syncFlagsFromBalance();
+
+  hudEl.classList.remove('show');
+  controlPanel.classList.remove('show');
+  captionLayer.classList.remove('show');
+  skipPrologueBtn.style.display = 'none';
+
+  playSadChord();
+}
+
+function triggerWarpTo1922(route) {
+  game.endingRoute = route;
+  game.mode = 'warp_sustain';
+  game.movieTimer = 0;
+  hudEl.classList.remove('show');
+  controlPanel.classList.remove('show');
+  captionLayer.classList.remove('show');
+  playWarpSound();
+}
+
+function show1922Ending() {
+  game.mode = 'ending';
+  flashOverlay.style.opacity = '0';
+  endingScreen.classList.add('show');
+
+  const descEl = document.getElementById('ending-desc');
+  const statsEl = document.getElementById('ending-stats');
+
+  if (game.endingRoute === 'sustain') {
+    descEl.innerHTML =
+      '1991年12月30日の閃光とともに1922年12月30日へ転送。<br>' +
+      '<b>第1回ソビエト連邦全連邦ソビエト大会</b>にて<br>' +
+      '「ソビエト社会主義共和国連邦の持続」が正式に決定された！';
+    statsEl.textContent = `総連打回数: ${game.clicks} 回 / 到達ルート: 1991防衛・ソ連持続ルート`;
+  } else {
+    const collapseStr = formatMskJapaneseTitle(game.collapseHistSeconds);
+    descEl.innerHTML =
+      `${collapseStr}の喪失と白き光の果てに、1922年12月30日へ転送。<br>` +
+      '<b>第1回ソビエト連邦全連邦ソビエト大会</b>にて<br>' +
+      '「ソビエト社会主義共和国連邦の建国」が新たに決定された！';
+    statsEl.textContent = `総連打回数: ${game.clicks} 回 / 幕切れ時刻: ${formatMskDate(game.collapseHistSeconds)} MSK`;
+  }
+
+  playEndingMusic();
+}
+
+// ===== Update Loop =====
+function update(dt) {
+  game.waveTime += dt;
+
+  // Snow
+  for (const s of game.snow) {
+    s.x += s.vx * dt;
+    s.y += s.vy * dt;
+    if (s.x < -10) s.x = W + 10;
+    if (s.y > H + 10) { s.y = -10; s.x = Math.random() * W; }
+  }
+
+  // Particles
+  for (let i = game.particles.length - 1; i >= 0; i--) {
+    const p = game.particles[i];
+    p.x += p.vx * dt;
+    p.y += p.vy * dt;
+    p.vy += 260 * dt;
+    p.life -= dt;
+    if (p.life <= 0) game.particles.splice(i, 1);
+  }
+
+  if (game.mode === 'prologue') {
+    game.prologueTimer += dt;
+    const sc = PROLOGUE_SCENES[game.prologueIdx];
+    if (game.prologueTimer >= sc.duration) {
+      game.prologueTimer = 0;
+      game.prologueIdx++;
+      if (game.prologueIdx >= PROLOGUE_SCENES.length) {
+        startMainGame();
+      } else {
+        updatePrologueCaption();
+        playBellChime();
+      }
+    }
+    return;
+  }
+
+  if (game.mode === 'phase1') {
+    game.realElapsed += dt;
+    game.histElapsed = game.realElapsed; // 現実速度 (1秒 = 1秒)
+
+    // 19:33までの降下速度を約1.7倍に強化 (0.21 * 1.71 ≈ 0.36)
+    const pullDown = 0.36 + 0.05 * Math.sin(game.waveTime * 2.2);
+    game.flagBalance = Math.max(-1.0, game.flagBalance - pullDown * dt);
+    syncFlagsFromBalance();
+
+    hudClock.textContent = formatMskDate(game.histElapsed) + ' MSK';
+    if (game.flagBalance >= 0) {
+      hudWave.textContent = '対抗勢力：ソ連国旗降下中（急げ！）';
+      hudWave.style.color = '#ff9988';
+    } else {
+      hudWave.textContent = '警告：ロシア国旗が上昇中！！';
+      hudWave.style.color = '#7ab8ff';
+    }
+
+    // ロシア国旗掲揚率が100%になったらゲームオーバー（バッドエンドムービーへ）
+    if (game.flagBalance <= -1.0) {
+      triggerBadEndMovie();
+      return;
+    }
+
+    // 1991/12/25 19:33 MSK 到達判定
+    if (game.histElapsed >= T_PHASE1_END) {
+      game.mode = 'phase2';
+      hudPhase.textContent = '第2段階：持久戦（12/30 00:00まで死守せよ）';
+      hudPhase.style.color = '#70ff99';
+      playBellChime();
+    }
+  } else if (game.mode === 'phase2') {
+    game.realElapsed += dt;
+    // 24秒で1日 (3600倍速)
+    game.histElapsed += dt * TIME_SCALE_PHASE2;
+
+    const progress = Math.min(1, (game.histElapsed - T_PHASE1_END) / HIST_PHASE2_SECONDS);
+    const waveA = Math.sin(game.waveTime * 0.95);
+    const waveB = Math.sin(game.waveTime * 2.35 + 1.1) * 0.55;
+    const compositeWave = (waveA + waveB) / 1.55; // 約 -1 〜 +1
+
+    const basePull = 0.28 + progress * 0.08;
+    const pullDown = Math.max(0.09, basePull + compositeWave * 0.14);
+
+    if (game.flagBalance < 0) {
+      hudWave.textContent = '警告：ロシア国旗が上昇中！！';
+      hudWave.style.color = '#7ab8ff';
+    } else if (compositeWave > 0.45) {
+      hudWave.textContent = '対抗勢力の波：【大攻勢】激しい圧力！';
+      hudWave.style.color = '#ff6666';
+    } else if (compositeWave < -0.35) {
+      hudWave.textContent = '対抗勢力の波：【小康】今が押し戻す好機！';
+      hudWave.style.color = '#88ffaa';
+    } else {
+      hudWave.textContent = '対抗勢力の波：【均衡】油断するな！';
+      hudWave.style.color = '#ffd54f';
+    }
+
+    game.flagBalance = Math.max(-1.0, game.flagBalance - pullDown * dt);
+    syncFlagsFromBalance();
+
+    hudClock.textContent = formatMskDate(game.histElapsed) + ' MSK';
+
+    // 持久戦中にロシア国旗掲揚率が100%になったら、その時刻で幕を閉じる
+    if (game.flagBalance <= -1.0) {
+      triggerBadEndMovie();
+      return;
+    }
+
+    // 1991/12/30 00:00 MSK 到達で光に包まれる
+    if (game.histElapsed >= T_PHASE1_END + HIST_PHASE2_SECONDS) {
+      hudClock.textContent = '1991/12/30 00:00:00 MSK';
+      triggerWarpTo1922('sustain');
+      return;
+    }
+  } else if (game.mode === 'warp_sustain') {
+    game.movieTimer += dt;
+    game.flashAlpha = Math.min(1, game.movieTimer / 2.2);
+    flashOverlay.style.opacity = String(game.flashAlpha);
+    if (game.movieTimer >= 2.6) {
+      show1922Ending();
+    }
+  } else if (game.mode === 'bad_movie') {
+    game.movieTimer += dt;
+    if (game.movieTimer > 4.2) {
+      game.flashAlpha = Math.min(1, (game.movieTimer - 4.2) / 3.6);
+      flashOverlay.style.opacity = String(game.flashAlpha);
+    }
+    if (game.movieTimer >= 8.2) {
+      show1922Ending();
+    }
+  }
+
+  // Update HUD Gauge (ソ連国旗100%→0% のあと、ロシア国旗0%→100% へ切替)
+  if (game.mode === 'phase1' || game.mode === 'phase2') {
+    if (game.flagBalance >= 0) {
+      const pct = Math.round(game.ussrFlagHeight * 100);
+      gaugeBox.classList.remove('danger');
+      hudGaugeTitle.innerHTML = `ソ連国旗 掲揚率 <b>${pct}</b>%`;
+      hudFlagBar.classList.remove('russia-mode');
+      hudFlagBar.style.width = pct + '%';
+    } else {
+      const pct = Math.round(game.russiaFlagHeight * 100);
+      gaugeBox.classList.add('danger');
+      hudGaugeTitle.innerHTML = `ロシア国旗 掲揚率 <b>${pct}</b>%`;
+      hudFlagBar.classList.add('russia-mode');
+      hudFlagBar.style.width = pct + '%';
+    }
+  }
+}
+
+// ===== Drawing Helpers =====
+function drawUssrFlag(x, y, fw, fh, wavePhase) {
+  ctx.save();
+  const strips = 14;
+  const sw = fw / strips;
+  for (let i = 0; i < strips; i++) {
+    const t = i / strips;
+    const dy = Math.sin(wavePhase + t * 4.5) * (4 + t * 5);
+    ctx.fillStyle = (i % 2 === 0) ? '#cc0000' : '#b80000';
+    ctx.fillRect(x + i * sw, y + dy, sw + 0.8, fh);
+  }
+  const dy0 = Math.sin(wavePhase + 0.5) * 4;
+  ctx.fillStyle = '#ffd54f';
+  ctx.font = `bold ${Math.floor(fh * 0.42)}px sans-serif`;
+  ctx.fillText('☭', x + fw * 0.1, y + fh * 0.46 + dy0);
+  ctx.restore();
+}
+
+function drawRussiaFlag(x, y, fw, fh, wavePhase) {
+  ctx.save();
+  const strips = 14;
+  const sw = fw / strips;
+  const colors = ['#ffffff', '#0039a6', '#d52b1e'];
+  for (let i = 0; i < strips; i++) {
+    const t = i / strips;
+    const dy = Math.sin(wavePhase + t * 4.5) * (4 + t * 5);
+    for (let row = 0; row < 3; row++) {
+      ctx.fillStyle = colors[row];
+      ctx.fillRect(x + i * sw, y + dy + (fh / 3) * row, sw + 0.8, fh / 3 + 0.5);
+    }
+  }
+  ctx.restore();
+}
+
+function drawKremlinScene(ussrH, russiaH, isNightRed = true) {
+  const sky = ctx.createLinearGradient(0, 0, 0, H);
+  if (game.mode === 'bad_movie') {
+    sky.addColorStop(0, '#090d16');
+    sky.addColorStop(0.6, '#182234');
+    sky.addColorStop(1, '#263042');
+  } else if (isNightRed) {
+    sky.addColorStop(0, '#0c0509');
+    sky.addColorStop(0.55, '#2b0a12');
+    sky.addColorStop(1, '#4a1218');
+  } else {
+    sky.addColorStop(0, '#101524');
+    sky.addColorStop(1, '#2c2030');
+  }
+  ctx.fillStyle = sky;
+  ctx.fillRect(0, 0, W, H);
+
+  const cx = W * 0.5;
+  const domeBaseY = H * 0.74;
+  const glow = ctx.createRadialGradient(cx, domeBaseY - 120, 10, cx, domeBaseY - 120, Math.min(W, H) * 0.55);
+  glow.addColorStop(0, (game.mode === 'bad_movie' || russiaH > 0) ? 'rgba(100,140,210,0.22)' : 'rgba(255,60,40,0.28)');
+  glow.addColorStop(1, 'rgba(0,0,0,0)');
+  ctx.fillStyle = glow;
+  ctx.fillRect(0, 0, W, H);
+
+  // Kremlin Senate Palace Silhouette & Green Dome
+  const domeR = Math.min(130, W * 0.24);
+  ctx.fillStyle = '#1b161a';
+  ctx.fillRect(cx - domeR * 1.7, domeBaseY, domeR * 3.4, H - domeBaseY);
+
+  ctx.fillStyle = 'rgba(255, 210, 120, 0.35)';
+  for (let wx = -domeR * 1.4; wx <= domeR * 1.3; wx += 28) {
+    ctx.fillRect(cx + wx, domeBaseY + 22, 10, 18);
+    ctx.fillRect(cx + wx, domeBaseY + 54, 10, 18);
+  }
+
+  ctx.beginPath();
+  ctx.arc(cx, domeBaseY, domeR, Math.PI, 0);
+  ctx.closePath();
+  ctx.fillStyle = (game.mode === 'bad_movie' || russiaH > 0) ? '#1c2a29' : '#263832';
+  ctx.fill();
+  ctx.strokeStyle = 'rgba(255, 215, 110, 0.35)';
+  ctx.lineWidth = 2;
+  ctx.stroke();
+
+  // Flagpole
+  const poleBottomY = domeBaseY - domeR;
+  const poleHeight = Math.min(185, H * 0.27);
+  const poleTopY = poleBottomY - poleHeight;
+
+  ctx.strokeStyle = '#d8c8a8';
+  ctx.lineWidth = 4;
+  ctx.beginPath();
+  ctx.moveTo(cx, poleBottomY + 4);
+  ctx.lineTo(cx, poleTopY);
+  ctx.stroke();
+
+  ctx.fillStyle = '#ffd54f';
+  ctx.beginPath();
+  ctx.arc(cx, poleTopY - 3, 5, 0, Math.PI * 2);
+  ctx.fill();
+
+  const flagW = Math.min(112, W * 0.24);
+  const flagH = flagW * 0.56;
+  const travel = poleHeight - flagH - 6;
+
+  // Draw Russia Flag (0% -> 100% rising)
+  if (russiaH > 0.001) {
+    const ruY = poleTopY + 4 + (1 - russiaH) * travel;
+    drawRussiaFlag(cx + 2, ruY, flagW, flagH, game.waveTime * 5.2);
+  }
+
+  // Draw USSR Flag (100% -> 0% lowering)
+  if (ussrH > 0.001) {
+    const suY = poleTopY + 4 + (1 - ussrH) * travel;
+    drawUssrFlag(cx + 2, suY, flagW, flagH, game.waveTime * 6.0);
+  }
+}
+
+function drawPrologueVisual(scene) {
+  drawKremlinScene(1.0, 0.0, true);
+
+  const cx = W * 0.5;
+  const cy = H * 0.38;
+  ctx.save();
+  if (scene.visual === 'letter_un') {
+    ctx.fillStyle = 'rgba(255, 248, 230, 0.92)';
+    ctx.fillRect(cx - 75, cy - 45, 150, 90);
+    ctx.strokeStyle = '#b80000';
+    ctx.lineWidth = 3;
+    ctx.strokeRect(cx - 75, cy - 45, 150, 90);
+    ctx.fillStyle = '#222';
+    ctx.font = 'bold 13px sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText('国連事務総長 殿', cx, cy - 14);
+    ctx.font = '11px sans-serif';
+    ctx.fillText('安保理常任理事国継承書簡', cx, cy + 8);
+    ctx.fillStyle = '#0039a6';
+    ctx.fillText('— Б. Ельцин / Ю. Воронцов —', cx, cy + 28);
+  } else if (scene.visual === 'un_seat') {
+    ctx.fillStyle = 'rgba(10, 25, 55, 0.85)';
+    ctx.beginPath();
+    ctx.arc(cx, cy, 58, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = '#66b3ff';
+    ctx.lineWidth = 2;
+    ctx.stroke();
+    ctx.fillStyle = '#fff';
+    ctx.font = 'bold 14px sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText('UN SECURITY COUNCIL', cx, cy - 6);
+    ctx.fillStyle = '#ff6666';
+    ctx.fillText('USSR ➔ RF ?', cx, cy + 16);
+  } else if (scene.visual === 'phone_call') {
+    ctx.fillStyle = 'rgba(20, 10, 12, 0.85)';
+    ctx.fillRect(cx - 110, cy - 34, 220, 68);
+    ctx.strokeStyle = '#ffd54f';
+    ctx.strokeRect(cx - 110, cy - 34, 220, 68);
+    ctx.fillStyle = '#ffd54f';
+    ctx.font = 'bold 13px sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText('HOTLINE: MOSCOW ⇄ WASHINGTON', cx, cy - 6);
+    ctx.fillStyle = '#eee';
+    ctx.font = '12px sans-serif';
+    ctx.fillText('ゴルバチョフ ⇔ ブッシュ', cx, cy + 16);
+  } else if (scene.visual === 'resignation') {
+    ctx.fillStyle = 'rgba(140, 0, 0, 0.88)';
+    ctx.fillRect(cx - 125, cy - 36, 250, 72);
+    ctx.strokeStyle = '#ffd54f';
+    ctx.lineWidth = 2;
+    ctx.strokeRect(cx - 125, cy - 36, 250, 72);
+    ctx.fillStyle = '#ffe066';
+    ctx.font = 'bold 16px serif';
+    ctx.textAlign = 'center';
+    ctx.fillText('ソビエト連邦大統領 辞任表明', cx, cy + 6);
+  }
+  ctx.restore();
+}
+
+function drawBadEndMovie() {
+  drawKremlinScene(0.0, 1.0, false);
+
+  ctx.fillStyle = 'rgba(0, 0, 0, 0.54)';
+  ctx.fillRect(0, 0, W, H);
+
+  ctx.save();
+  ctx.textAlign = 'center';
+  ctx.fillStyle = '#cfd8dc';
+  ctx.font = 'bold 23px serif';
+  ctx.fillText(formatMskJapaneseTitle(game.collapseHistSeconds), W * 0.5, H * 0.24);
+
+  ctx.fillStyle = '#90a4ae';
+  ctx.font = '15px serif';
+  ctx.fillText('クレムリンから赤旗は消え、ソビエト連邦は幕を閉じた……', W * 0.5, H * 0.31);
+
+  if (game.movieTimer > 2.2) {
+    const a = Math.min(1, (game.movieTimer - 2.2) / 1.5);
+    ctx.fillStyle = `rgba(255, 240, 200, ${a})`;
+    ctx.font = '15px serif';
+    ctx.fillText('しかし、歴史の記憶は白い光となって過去へと逆流する——', W * 0.5, H * 0.38);
+  }
+  ctx.restore();
+}
+
+function render() {
+  ctx.clearRect(0, 0, W, H);
+
+  if (game.mode === 'title') {
+    drawKremlinScene(1.0, 0.0, true);
+  } else if (game.mode === 'prologue') {
+    const sc = PROLOGUE_SCENES[game.prologueIdx] || PROLOGUE_SCENES[0];
+    drawPrologueVisual(sc);
+  } else if (game.mode === 'phase1' || game.mode === 'phase2' || game.mode === 'warp_sustain') {
+    drawKremlinScene(game.ussrFlagHeight, game.russiaFlagHeight, true);
+  } else if (game.mode === 'bad_movie') {
+    drawBadEndMovie();
+  } else if (game.mode === 'ending') {
+    drawKremlinScene(1.0, 0.0, true);
+  }
+
+  // Snowflakes
+  ctx.fillStyle = 'rgba(255, 255, 255, 0.55)';
+  for (const s of game.snow) {
+    ctx.beginPath();
+    ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  // Mash particles
+  for (const p of game.particles) {
+    ctx.globalAlpha = Math.max(0, p.life / 0.55);
+    ctx.fillStyle = p.color;
+    ctx.beginPath();
+    ctx.arc(p.x, p.y, 4, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.globalAlpha = 1;
+}
+
+// ===== Main Loop =====
+let lastTime = performance.now();
+function loop(now) {
+  const dt = Math.min((now - lastTime) / 1000, 0.1);
+  lastTime = now;
+  update(dt);
+  render();
+  requestAnimationFrame(loop);
+}
+requestAnimationFrame(loop);
+
+// ===== Event Bindings =====
+document.getElementById('start-btn').addEventListener('click', startPrologue);
+document.getElementById('retry-btn').addEventListener('click', startPrologue);
+document.getElementById('share-btn').addEventListener('click', () => {
+  const routeText = game.endingRoute === 'sustain'
+    ? '1991防衛・ソ連持続ルート'
+    : `${formatMskJapaneseTitle(game.collapseHistSeconds)}幕切れ・ソ連建国ルート`;
+  const text =
+    `#ソ連崩壊回避ゲーム\n` +
+    `連打回数: ${game.clicks}回\n` +
+    `到達: 1922/12/30 第1回ソビエト連邦全連邦ソビエト大会（${routeText}）\n` +
+    `共産主義の勝利！\n` +
+    `${window.location.href}`;
+  window.open(`https://twitter.com/intent/tweet?text=${encodeURIComponent(text)}`, '_blank', 'noopener');
+});
+</script>
+</body>
+</html>
