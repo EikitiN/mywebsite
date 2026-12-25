@@ -475,7 +475,7 @@ function playEndingMusic() {
     return;
   }
   const audio = new Audio(srcUrl);
-  audio.volume = 0.85;
+  audio.volume = 1.00;
   endingAudioEl = audio;
   audio.play().catch(() => {
     // 同一フォルダにENDING_MP3_URLが存在しない・再生不可の場合は内蔵音源を鳴らす
