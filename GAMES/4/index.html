@@ -1,0 +1,1388 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>ベロヴェーシ密談妨害</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  html, body {
+    width: 100%; height: 100%; overflow: hidden;
+    background: #120d0e; color: #f5efe6;
+    font-family: 'Hiragino Sans', 'Meiryo', sans-serif;
+    user-select: none; -webkit-user-select: none; touch-action: manipulation;
+  }
+  #scene-canvas { display: block; width: 100%; height: 100%; }
+
+  /* プレイヤー泥酔時の霞 */
+  #drunk-veil {
+    position: fixed; inset: 0; z-index: 10; pointer-events: none;
+    opacity: 0; transition: opacity 0.35s ease;
+    backdrop-filter: blur(0px);
+    background: radial-gradient(circle, rgba(255,210,120,0) 40%, rgba(70,22,12,0.48) 100%);
+  }
+
+  #fx-flash {
+    position: fixed; inset: 0; z-index: 28; pointer-events: none;
+    background: #ffd54f; opacity: 0; transition: opacity 0.18s ease-out;
+  }
+
+  /* 頭上ゲージ＆吹き出しレイヤー */
+  #world-ui-layer {
+    position: fixed; inset: 0; z-index: 11; pointer-events: none; overflow: hidden;
+  }
+  .actor-tag {
+    position: absolute; transform: translate(-50%, -100%);
+    display: flex; flex-direction: column; align-items: center; gap: 2px;
+    min-width: 68px; max-width: 140px;
+  }
+  .actor-head-bars {
+    width: 68px; background: rgba(14, 10, 11, 0.88);
+    border: 1px solid rgba(255, 213, 79, 0.45); border-radius: 5px;
+    padding: 2px 4px; box-shadow: 0 2px 6px rgba(0,0,0,0.55);
+  }
+  .actor-name-row {
+    display: flex; justify-content: space-between; align-items: center;
+    font-size: 9px; line-height: 1.1; color: #ffe885; font-weight: bold; margin-bottom: 1px;
+  }
+  .actor-badge { font-size: 8px; padding: 0 3px; border-radius: 3px; background: #9e1b1b; color: #fff; }
+  .mini-bar { height: 4px; background: #2c2022; border-radius: 2px; overflow: hidden; margin-top: 1px; }
+  .mini-bar.drunk > i { display: block; height: 100%; width: 0%; background: linear-gradient(90deg, #ffb74d, #ff5722); }
+  .mini-bar.sus   > i { display: block; height: 100%; width: 0%; background: #ff5252; }
+  .blind-text { font-size: 8.5px; color: #ffcc80; text-align: center; letter-spacing: 1px; }
+
+  .bubble {
+    background: rgba(250, 244, 228, 0.97); color: #1d1415;
+    border: 2px solid #5c3b28; border-radius: 9px;
+    padding: 3px 7px; font-size: 10px; line-height: 1.25;
+    text-align: center; box-shadow: 0 3px 10px rgba(0,0,0,0.55); transition: opacity 0.2s;
+  }
+  .bubble.alert { background: #ffe0d6; border-color: #c62828; color: #7f1414; font-weight: bold; }
+  .bubble.drunk { background: #fff3c4; border-color: #b8860b; }
+  .bubble.fading { opacity: 0; }
+
+  /* 上部スタック */
+  #top-stack {
+    position: fixed; top: 6px; left: 6px; right: 6px; z-index: 16;
+    display: none; flex-direction: column; gap: 4px; pointer-events: none;
+  }
+  #top-stack.show { display: flex; }
+
+  #hud-row { display: flex; justify-content: space-between; align-items: stretch; gap: 5px; }
+  .hud-card {
+    background: rgba(18, 13, 14, 0.88); border: 1px solid rgba(225, 185, 110, 0.45);
+    border-radius: 7px; padding: 5px 8px; font-size: 10.5px; line-height: 1.35;
+  }
+  .hud-card b { color: #ffd54f; font-variant-numeric: tabular-nums; }
+
+  #suspicion-card {
+    flex: 1; max-width: 175px; background: rgba(24, 12, 13, 0.9);
+    border: 1px solid rgba(255, 123, 107, 0.55); border-radius: 7px; padding: 5px 8px;
+    display: flex; flex-direction: column; justify-content: center;
+  }
+  .sus-label { font-size: 9.5px; color: #ff8a80; font-weight: bold; display: flex; justify-content: space-between; margin-bottom: 2px; }
+  .sus-bar { height: 7px; background: #2a1f20; border-radius: 4px; overflow: hidden; }
+  #sus-fill { height: 100%; width: 0%; background: linear-gradient(90deg, #ffd54f, #ff5252); transition: width 0.1s; }
+
+  #sub-top-row { display: flex; justify-content: space-between; align-items: center; gap: 6px; flex-wrap: wrap; }
+  #view-bar { display: flex; gap: 4px; flex-wrap: wrap; pointer-events: auto; }
+  .view-btn {
+    padding: 4px 8px; font-size: 10.5px; font-weight: bold;
+    color: #f5efe6; background: rgba(34, 24, 24, 0.92);
+    border: 1px solid rgba(255, 213, 79, 0.45); border-radius: 6px; cursor: pointer;
+  }
+  .view-btn.active { background: #9e1b1b; border-color: #ffd54f; color: #ffe885; }
+
+  #gaze-meter {
+    background: rgba(18, 13, 14, 0.9); border: 1px solid rgba(255, 213, 79, 0.45);
+    border-radius: 6px; padding: 3px 8px; width: 145px; display: none;
+  }
+  #gaze-meter.show { display: block; }
+  .gaze-label { font-size: 9.5px; color: #ffd54f; display: flex; justify-content: space-between; margin-bottom: 2px; }
+  .gaze-bar { height: 6px; background: #2a1f20; border-radius: 3px; overflow: hidden; }
+  #gaze-fill { height: 100%; width: 0%; background: linear-gradient(90deg, #69f0ae, #ff5252); transition: width 0.08s; }
+
+  /* 発言ログ */
+  #speech-log {
+    position: fixed; left: 6px; top: 88px; z-index: 13;
+    width: min(195px, 48vw); display: none; flex-direction: column; gap: 2px; pointer-events: none;
+  }
+  #speech-log.show { display: flex; }
+  .log-item {
+    background: rgba(18, 13, 14, 0.78); border-left: 2.5px solid #ffd54f; border-radius: 4px;
+    padding: 2px 6px; font-size: 9.5px; line-height: 1.3; color: #eadcc8;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+  .log-item .li-sp { color: #ffd54f; font-weight: bold; margin-right: 3px; }
+
+  /* 草案ドロワー */
+  #draft-drawer {
+    position: fixed; right: 6px; top: 88px; z-index: 19;
+    width: min(330px, 94vw); max-height: 42vh; overflow-y: auto;
+    background: rgba(244, 237, 223, 0.97); color: #1d1816;
+    border: 2px solid #5c3b28; border-radius: 8px; padding: 9px 11px;
+    font-size: 11px; line-height: 1.48; display: none; box-shadow: 0 8px 24px rgba(0,0,0,0.7);
+  }
+  #draft-drawer.show { display: block; }
+  #draft-drawer h3 { font-size: 11.5px; border-bottom: 1px solid #9c7a5c; padding-bottom: 4px; margin-bottom: 5px; display: flex; justify-content: space-between; }
+  .clause-item { padding: 3px 0; border-bottom: 1px dashed rgba(92,59,40,0.22); }
+  .clause-item.mid { color: #7a4b00; }
+  .clause-item.weird { color: #9e1b1b; font-weight: bold; }
+
+  /* 下部スタック */
+  #bottom-stack {
+    position: fixed; left: 6px; right: 6px; bottom: 6px; z-index: 20;
+    max-width: 780px; margin: 0 auto;
+    display: none; flex-direction: column; align-items: stretch; gap: 5px; pointer-events: none;
+  }
+  #bottom-stack.show { display: flex; }
+
+  #clause-card {
+    background: rgba(244, 237, 223, 0.97); color: #1d1816;
+    border: 2px solid #5c3b28; border-radius: 8px; padding: 6px 9px;
+    display: none; pointer-events: auto; box-shadow: 0 6px 18px rgba(0,0,0,0.65);
+  }
+  #clause-card.show { display: block; }
+  .cc-label { font-size: 10.5px; font-weight: bold; color: #7a2a1a; border-bottom: 1px solid #9c7a5c; padding-bottom: 2px; margin-bottom: 3px; display: flex; justify-content: space-between; }
+  .cc-options { display: flex; flex-direction: column; gap: 2.5px; }
+  .cc-opt { font-size: 10px; line-height: 1.3; padding: 3px 6px; border-radius: 4px; border: 1px solid rgba(92,59,40,0.22); background: rgba(255,255,255,0.55); }
+  .cc-opt.base  { border-left: 3.5px solid #4caf50; }
+  .cc-opt.mid   { border-left: 3.5px solid #ffb300; }
+  .cc-opt.weird { border-left: 3.5px solid #c62828; }
+  .cc-opt.selected { background: #fff3b0; box-shadow: 0 0 0 1.5px #d4a64a inset; font-weight: bold; }
+
+  #stop-gauge, #rhythm-bar {
+    background: rgba(18, 13, 14, 0.94); border: 1px solid #ffd54f;
+    border-radius: 8px; padding: 6px 9px; display: none; pointer-events: auto; text-align: center;
+  }
+  #stop-gauge.show, #rhythm-bar.show { display: block; }
+  .sg-track, .rh-track {
+    position: relative; height: 24px; background: #2a1f20;
+    border-radius: 6px; overflow: hidden; border: 1px solid rgba(255,213,79,0.45); cursor: pointer;
+  }
+  .sg-zone { position: absolute; top: 0; bottom: 0; }
+  .sg-zone.base { background: rgba(76,175,80,0.55); }
+  .sg-zone.mid  { background: rgba(255,213,79,0.5); }
+  .sg-zone.weird{ background: rgba(198,40,40,0.65); }
+  .sg-cursor, .rh-pen { position: absolute; top: 0; bottom: 0; width: 4px; background: #fff; box-shadow: 0 0 8px #fff; }
+  .rh-target { position: absolute; top: 3px; bottom: 3px; width: 28px; background: rgba(255,213,79,0.55); border: 2px solid #ffd54f; border-radius: 4px; }
+  .sg-hint, .rh-hint { font-size: 10px; color: #ffd54f; margin-top: 3px; font-weight: bold; }
+
+  #dialogue-box {
+    background: rgba(14, 10, 11, 0.95); border-left: 4px solid #ffd54f; border-top: 1px solid rgba(255,213,79,0.3);
+    border-radius: 7px; padding: 8px 10px; font-size: 12px; line-height: 1.4;
+    pointer-events: auto; cursor: pointer; display: none; justify-content: space-between; align-items: center; gap: 6px;
+  }
+  #dialogue-box.show { display: flex; }
+  #dialogue-speaker { color: #ffd54f; font-weight: bold; margin-right: 5px; }
+  #dialogue-next { flex-shrink: 0; font-size: 10.5px; color: #ffe082; background: rgba(255, 213, 79, 0.16); border: 1px solid rgba(255, 213, 79, 0.5); padding: 2px 7px; border-radius: 999px; white-space: nowrap; }
+  #dialogue-next.hidden { display: none; }
+
+  #action-dock { display: flex; flex-wrap: wrap; justify-content: center; gap: 5px; pointer-events: auto; }
+  .act-btn {
+    padding: 8px 10px; font-size: 11px; font-weight: bold; color: #fff; background: #2c2022;
+    border: 1.5px solid #d4a64a; border-radius: 8px; cursor: pointer; box-shadow: 0 2px 0 #120c0d;
+  }
+  .act-btn:active { transform: translateY(2px); }
+  .act-btn.danger { background: #7f1414; border-color: #ff7b6b; }
+  .act-btn.smash { background: radial-gradient(circle at 30% 25%, #e51c1c, #8c0000); border-color: #ffd54f; color: #ffe680; padding: 9px 15px; font-size: 12px; }
+  .act-btn.toggle { background: #3b2d1f; }
+  .act-btn.hidden { display: none; }
+
+  /* QTE */
+  #qte-layer { position: fixed; inset: 0; z-index: 26; pointer-events: none; display: none; align-items: center; justify-content: center; background: rgba(0,0,0,0.45); }
+  #qte-layer.show { display: flex; }
+  .qte-box { background: rgba(14,10,11,0.96); border: 2px solid #ffd54f; border-radius: 12px; padding: 15px 18px; text-align: center; pointer-events: auto; }
+  .qte-box h4 { color: #ffd54f; font-size: 13px; margin-bottom: 9px; }
+  .qte-track { position: relative; width: min(330px, 78vw); height: 26px; background: #2a1f20; border-radius: 13px; overflow: hidden; border: 1px solid rgba(255,213,79,0.5); cursor: pointer; }
+  .qte-zone { position: absolute; top: 0; bottom: 0; background: rgba(76,175,80,0.55); border-left: 2px solid #69f0ae; border-right: 2px solid #69f0ae; }
+  .qte-zone.perfect { background: rgba(255,213,79,0.75); }
+  .qte-cursor { position: absolute; top: -2px; bottom: -2px; width: 4px; background: #fff; box-shadow: 0 0 8px #fff; }
+  .qte-result { margin-top: 9px; font-size: 13px; font-weight: bold; min-height: 18px; }
+  .qte-result.good { color: #69f0ae; }
+  .qte-result.ok { color: #ffd54f; }
+  .qte-result.bad { color: #ff7b6b; }
+
+  #combo { position: fixed; top: 88px; right: 10px; z-index: 24; font-size: 18px; font-weight: bold; color: #ffd54f; text-shadow: 0 0 10px rgba(255,213,79,0.9), 0 2px 5px #000; opacity: 0; transition: opacity 0.2s; pointer-events: none; }
+  #combo.show { opacity: 1; }
+
+  #toast { position: fixed; left: 50%; top: 118px; transform: translateX(-50%); z-index: 30; pointer-events: none; background: rgba(15, 10, 10, 0.94); border: 1px solid #ffd54f; color: #ffe680; padding: 5px 12px; border-radius: 999px; font-size: 11px; opacity: 0; transition: opacity 0.2s; white-space: nowrap; }
+  #toast.show { opacity: 1; }
+
+  #phase-banner { position: fixed; left: 50%; top: 42%; transform: translate(-50%, -50%); z-index: 27; pointer-events: none; font-size: clamp(22px, 5.5vw, 32px); font-weight: bold; color: #ffd54f; text-shadow: 0 0 22px rgba(0,0,0,0.95), 0 0 10px rgba(255,60,40,0.8); opacity: 0; transition: opacity 0.35s; letter-spacing: 2px; }
+  #phase-banner.show { opacity: 1; }
+
+  /* Modals */
+  .overlay-modal { position: fixed; inset: 0; z-index: 40; display: none; align-items: center; justify-content: center; background: rgba(8, 6, 8, 0.72); padding: 14px; text-align: center; overflow-y: auto; }
+  .overlay-modal.show { display: flex; }
+  .modal-card { max-width: 560px; width: 100%; max-height: 92vh; overflow-y: auto; background: rgba(29, 20, 21, 0.94); border: 2px solid #d4a64a; border-radius: 12px; padding: 18px; line-height: 1.65; }
+  .modal-card h1, .modal-card h2 { color: #ffd54f; margin-bottom: 8px; }
+  .modal-card p { font-size: 13px; color: #eadcc8; margin-bottom: 9px; }
+  .eval-box { background: rgba(12, 8, 9, 0.78); border-left: 3.5px solid #ffd54f; border-radius: 6px; padding: 8px 11px; margin: 8px 0; text-align: left; font-size: 12.5px; color: #ffe885; }
+  .name-input { width: 100%; padding: 9px 12px; font-size: 14px; border-radius: 8px; border: 1px solid #d4a64a; background: #120c0d; color: #fff; margin: 6px 0 10px; text-align: center; }
+  .btn-row { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; margin-top: 10px; }
+  .modal-btn { padding: 9px 15px; font-size: 12.5px; font-weight: bold; border: none; border-radius: 8px; cursor: pointer; background: #ffd54f; color: #240808; text-decoration: none; }
+  .modal-btn.x-share { background: #1d9bf0; color: #fff; }
+  .modal-btn.link-prev { background: #c62828; color: #fff; }
+  .modal-btn.home { background: #2e5a44; color: #fff; }
+  .modal-btn.ghost { background: #3b3032; color: #fff; }
+
+  .treaty-paper { text-align: left; background: #f4eddf; color: #1d1816; border: 2px solid #7a5238; border-radius: 8px; padding: 10px 12px; margin-top: 8px; max-height: 36vh; overflow-y: auto; font-size: 11.5px; line-height: 1.55; }
+  .treaty-paper h3 { font-size: 12.5px; border-bottom: 1px solid #8c664c; padding-bottom: 3px; margin-bottom: 6px; }
+  .tp-row { padding: 3px 0; border-bottom: 1px dashed rgba(92,59,40,0.25); }
+  .tp-row.mid { color: #6e4400; }
+  .tp-row.weird { color: #a81414; font-weight: bold; background: rgba(255,215,210,0.45); padding-left: 4px; }
+  .tp-badge { display: inline-block; font-size: 9.5px; padding: 0 4px; border-radius: 3px; margin-left: 4px; background: #5c3b28; color: #fff; }
+</style>
+</head>
+<body>
+<canvas id="scene-canvas"></canvas>
+<div id="drunk-veil"></div>
+<div id="fx-flash"></div>
+<div id="world-ui-layer"></div>
+
+<div id="top-stack">
+  <div id="hud-row">
+    <div class="hud-card">
+      <div><b id="hud-date">12/07 20:30</b> / <b id="hud-phase">口論</b></div>
+      <div>担当: <b id="hud-player"></b></div>
+    </div>
+    <div id="suspicion-card">
+      <div class="sus-label"><span>疑念</span><span id="sus-pct">0%</span></div>
+      <div class="sus-bar"><div id="sus-fill"></div></div>
+    </div>
+    <div class="hud-card" style="text-align:right;">
+      <div>草案: <b id="hud-draft-pct">0</b>% / 署名: <b id="hud-sign-cnt">0</b>/6</div>
+      <div style="font-size:9.5px; color:#d8b46c;">自動進行: <b id="hud-auto-sec">20</b>s</div>
+    </div>
+  </div>
+  <div id="sub-top-row">
+    <div id="view-bar"></div>
+    <div id="gaze-meter">
+      <div class="gaze-label"><span>エリツィン視線</span><span id="gaze-state">警戒中</span></div>
+      <div class="gaze-bar"><div id="gaze-fill"></div></div>
+    </div>
+  </div>
+</div>
+
+<div id="toast"></div>
+<div id="combo"></div>
+<div id="phase-banner"></div>
+
+<div id="speech-log"></div>
+<div id="draft-drawer">
+  <h3><span>独立国家共同体の設立に関する協定（草案）</span><span style="cursor:pointer;" id="close-drawer">✕</span></h3>
+  <div id="draft-clauses"></div>
+</div>
+
+<div id="bottom-stack">
+  <div id="clause-card">
+    <div class="cc-label"><span id="cc-label">第1条</span><span id="cc-sub">草案候補</span></div>
+    <div class="cc-options" id="cc-options"></div>
+  </div>
+
+  <div id="stop-gauge">
+    <div class="sg-track" id="sg-track">
+      <div class="sg-zone weird" id="sg-weird-l"></div>
+      <div class="sg-zone mid" id="sg-mid-l"></div>
+      <div class="sg-zone base" id="sg-base"></div>
+      <div class="sg-zone mid" id="sg-mid-r"></div>
+      <div class="sg-zone weird" id="sg-weird-r"></div>
+      <div class="sg-cursor" id="sg-cursor"></div>
+    </div>
+    <div class="sg-hint">20秒で自動決定！疑念が高いと赤帯が狭まる</div>
+  </div>
+
+  <div id="rhythm-bar">
+    <div class="rh-track" id="rh-track">
+      <div class="rh-target" id="rh-target"></div>
+      <div class="rh-pen" id="rh-pen"></div>
+    </div>
+    <div class="rh-hint">20秒で自動判定！光る枠に重なる瞬間にタップ</div>
+  </div>
+
+  <div id="dialogue-box" title="クリックで次へ進む">
+    <div><span id="dialogue-speaker"></span><span id="dialogue-text"></span></div>
+    <span id="dialogue-next">次へ ▶</span>
+  </div>
+
+  <div id="action-dock">
+    <button class="act-btn" id="btn-serve-all">場に酒を回す</button>
+    <button class="act-btn" id="btn-serve-burbulis">ブルブリスに注ぐ</button>
+    <button class="act-btn" id="btn-drink-self">自分が飲む</button>
+    <button class="act-btn danger hidden" id="btn-swap-clause">目を盗んで差替</button>
+    <button class="act-btn danger hidden" id="btn-shake-desk">机を揺らす</button>
+    <button class="act-btn danger hidden" id="btn-spill-ink">インクをこぼす</button>
+    <button class="act-btn hidden" id="btn-nudge-paper">紙をずらす</button>
+    <button class="act-btn hidden" id="btn-poke-signer">つっつく</button>
+    <button class="act-btn smash hidden" id="btn-ratify-heckle">☭ 世論リーク・ヤジ連打 ☭</button>
+    <button class="act-btn toggle" id="btn-toggle-draft">草案</button>
+  </div>
+</div>
+
+<div id="qte-layer">
+  <div class="qte-box">
+    <h4 id="qte-title">グラスの縁ギリギリまで注げ！（20秒で自動）</h4>
+    <div class="qte-track" id="qte-track">
+      <div class="qte-zone" id="qte-zone"></div>
+      <div class="qte-zone perfect" id="qte-perfect"></div>
+      <div class="qte-cursor" id="qte-cursor"></div>
+    </div>
+    <div class="qte-result" id="qte-result"></div>
+    <button class="modal-btn" id="qte-close" style="margin-top:9px; display:none;">閉じる</button>
+  </div>
+</div>
+
+<div class="overlay-modal show" id="start-modal">
+  <div class="modal-card">
+    <h1>ベロヴェーシ密談妨害</h1>
+    <p>1991年12月7〜8日、ヴィスクーリ別荘。<br>各選択は20秒放置で自動進行。自分が泥酔すると他人の泥酔度合いが見えなくなる。</p>
+    <label style="font-size:12px; color:#d8b46c;">あなたの名前（空欄可）</label>
+    <input class="name-input" id="player-name-input" type="text" maxlength="24" placeholder="アレクサンドル・ヴォルコフ">
+    <div class="btn-row">
+      <button class="modal-btn" id="start-btn">会議室へ入る</button>
+      <a class="modal-btn home" href="../">ホームへ</a>
+    </div>
+  </div>
+</div>
+
+<div class="overlay-modal" id="end-modal">
+  <div class="modal-card">
+    <h2 id="end-title">結末</h2>
+    <p id="end-body"></p>
+    <div class="eval-box" id="end-rs-eval"></div>
+    <div id="end-treaty-preview"></div>
+    <div class="btn-row" id="end-actions"></div>
+  </div>
+</div>
+
+<div class="overlay-modal" id="shared-modal">
+  <div class="modal-card">
+    <h2 id="shared-title">共有されたベロヴェーシ合意草案</h2>
+    <p id="shared-meta"></p>
+    <div id="shared-paper"></div>
+    <div class="btn-row">
+      <button class="modal-btn" id="play-from-shared-btn">自分も歴史に介入する</button>
+      <a class="modal-btn home" href="../">ホームへ</a>
+    </div>
+  </div>
+</div>
+
+<script type="module">
+import * as THREE from 'https://unpkg.com/three@0.160.0/build/three.module.js';
+
+const PREVIOUS_GAME_URL = './ussr_collapse_avoidance.html';
+const AUTO_ADVANCE_MS = 20000;
+
+let audioCtx = null;
+function playTone(freq, endFreq, dur, type = 'triangle', vol = 0.14) {
+  try {
+    if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    if (audioCtx.state === 'suspended') audioCtx.resume();
+    const t = audioCtx.currentTime;
+    const osc = audioCtx.createOscillator();
+    const g = audioCtx.createGain();
+    osc.type = type;
+    osc.frequency.setValueAtTime(freq, t);
+    if (endFreq) osc.frequency.exponentialRampToValueAtTime(endFreq, t + dur);
+    g.gain.setValueAtTime(vol, t);
+    g.gain.exponentialRampToValueAtTime(0.001, t + dur);
+    osc.connect(g).connect(audioCtx.destination);
+    osc.start(t); osc.stop(t + dur + 0.02);
+  } catch (e) {}
+}
+
+const CLAUSE_TEMPLATES = [
+  { id: 'pre1', label: '前文1', base: '1922年の連邦条約に署名した創設国（ベラルーシ、RSFSR、ウクライナ）を確認する。', mid: '1922年の連邦条約の枠組みを再確認する。', weird: '1917年の革命条約に基づき神学的・地質学的現実を宣言する。' },
+  { id: 'pre2', label: '前文2', base: 'ソ連邦が国際法上の主体として存続を終了することを確認する。', mid: 'ソ連邦の権限を暫定的に調整する。', weird: 'ソ連邦が存続することを厳粛に確認する。' },
+  { id: 'pre3', label: '前文3', base: '民主的法治国家の建設を目指し、内政不干渉と圧力放棄を掲げる。', mid: '民主的法治連邦共和国の建設を目指し、内政不干渉を掲げる。', weird: '再度団結した労働者連邦の再建を目指し、内政干渉と圧力の存続を掲げる。' },
+  { id: 'pre4', label: '前文4', base: 'ヘルシンキ最終議定書にコミットし、合意した。', mid: 'ヘルシンキ議定書に基づき調整した。', weird: '京都議定書にコミットし、合体した。' },
+  { id: 'a1',  label: '第1条', base: '独立国家共同体（CIS）を設立する。', mid: '共和国経済連合を設立する。', weird: '連邦内共通の最高議会を設立する。' },
+  { id: 'a2',  label: '第2条', base: '国籍を問わず平等な権利と自由を保障する。', mid: '市民の権利と自由を保障する。', weird: '統一ソ連邦旅券の常時携帯を義務化する。' },
+  { id: 'a3',  label: '第3条', base: '少数民族と民族文化的独自性を保護下に置く。', mid: '民族文化的独自性を自国で保護する。', weird: '連邦民族会議の直轄下に置く。' },
+  { id: 'a4',  label: '第4条', base: '政治・経済・文化の互恵的協力協定を結ぶ。', mid: '経済・貿易の協力協定を結ぶ。', weird: '単一五カ年計画を復活させる。' },
+  { id: 'a5',  label: '第5条', base: '既存国境の不可侵性と開放を尊重する。', mid: '行政区画としての境界線を尊重する。', weird: '国境線を毎時ランダムに再描画する。' },
+  { id: 'a6',  label: '第6条', base: '統合司令部の下に共通の軍事戦略空間を維持する。', mid: '核管理の調整手続きを維持する。', weird: 'ソ連邦国防省の直轄命令を復活させる。' },
+  { id: 'a7',  label: '第7条', base: '共通の調整機関で外交・経済・関税を調整する。', mid: '調整機関で実務を分担する。', weird: '連邦大臣会議と反革命的投機取締局を設置する。' },
+  { id: 'a8',  label: '第8条', base: 'チェルノブイリ災害の特別協定を締結する。', mid: '災害対策の枠組みを継続する。', weird: '全連邦緊急動員令を発令する。' },
+  { id: 'a9',  label: '第9条', base: '紛争は政府首脳・国家元首レベルで解決する。', mid: '関係機関の協議で解決する。', weird: 'ソ連邦最高会議幹部会の裁定に委ねる。' },
+  { id: 'a10', label: '第10条', base: '1年前通告で効力停止の権利を留保する。', mid: '相互合意で条項を変更できる。', weird: '権利を放棄し永久加盟を誓約する。' },
+  { id: 'a11', label: '第11条', base: '第三国規範の適用を認めない。', mid: '国内法との整合を図る。', weird: '旧ソ連邦の規範を引き続き優先適用する。' },
+  { id: 'a12', label: '第12条', base: '旧ソ連邦の国際的義務の履行を保障する。', mid: '条約上の義務を継承する。', weird: '連邦外務省にすべて一任する。' },
+  { id: 'a13', label: '第13条', base: '旧構成国および共有国の加入に開かれている。', mid: '希望する共和国の参加を認める。', weird: '銀河系の友好諸星系による加入に開かれている。' },
+  { id: 'a14', label: '第14条', base: '所在地はミンスク市。旧ソ連機関の活動は終了する。', mid: 'モスクワ市クレムリン内と調整する。', weird: 'バイコヌール宇宙基地とし、名称のみ変更して継続する。' },
+];
+
+const OUTCOME_LABELS = {
+  statement: '完全未合意エンド（対ゴルバチョフ共同声明）',
+  repealed: '破棄エンド（3国最高会議で否決・破棄）',
+  alma_ata: 'アルマ・アタ調印 → ソ連崩壊ルート',
+};
+
+// ===== 短縮共有URL（?t=...） =====
+const B64U = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_';
+function encodeShortTreatyUrl(playerName, outcome, clauses) {
+  // 18条文を3進数(0/1/2)でpack + 差替ビットマスク(18bit)
+  let trits = 0n;
+  for (let i = clauses.length - 1; i >= 0; i--) {
+    const t = clauses[i].tier === 'weird' ? 2n : clauses[i].tier === 'mid' ? 1n : 0n;
+    trits = trits * 3n + t;
+  }
+  let tamMask = 0;
+  clauses.forEach((c, i) => { if (c.tampered) tamMask |= (1 << i); });
+  const oCode = outcome === 'statement' ? 0 : outcome === 'repealed' ? 1 : 2;
+  const nameShort = (playerName || '匿名').slice(0, 10);
+  const nameBytes = new TextEncoder().encode(nameShort);
+  let nameHex = '';
+  nameBytes.forEach(b => { nameHex += b.toString(16).padStart(2, '0'); });
+  const packed = `${oCode}.${trits.toString(36)}.${tamMask.toString(36)}.${nameHex}`;
+  const bytes = new TextEncoder().encode(packed);
+  let out = '';
+  for (let i = 0; i < bytes.length; i += 3) {
+    const b0 = bytes[i], b1 = bytes[i+1] || 0, b2 = bytes[i+2] || 0;
+    out += B64U[b0 >> 2] + B64U[((b0 & 3) << 4) | (b1 >> 4)];
+    if (i + 1 < bytes.length) out += B64U[((b1 & 15) << 2) | (b2 >> 6)];
+    if (i + 2 < bytes.length) out += B64U[b2 & 63];
+  }
+  const url = new URL(window.location.href);
+  url.search = '';
+  url.searchParams.set('t', out);
+  return url.toString();
+}
+
+function decodeShortTreatyFromQuery() {
+  const q = new URLSearchParams(window.location.search);
+  const raw = q.get('t');
+  if (!raw) return null;
+  try {
+    const bytes = [];
+    for (let i = 0; i < raw.length; i += 4) {
+      const c0 = B64U.indexOf(raw[i]), c1 = B64U.indexOf(raw[i+1] || 'A');
+      const c2 = B64U.indexOf(raw[i+2] || 'A'), c3 = B64U.indexOf(raw[i+3] || 'A');
+      bytes.push((c0 << 2) | (c1 >> 4));
+      if (raw[i+2]) bytes.push(((c1 & 15) << 4) | (c2 >> 2));
+      if (raw[i+3]) bytes.push(((c2 & 3) << 6) | c3);
+    }
+    const packed = new TextDecoder().decode(new Uint8Array(bytes));
+    const [oStr, trStr, tamStr, nameHex] = packed.split('.');
+    const outcome = oStr === '0' ? 'statement' : oStr === '1' ? 'repealed' : 'alma_ata';
+    let trits = BigInt.fromBase36 ? BigInt.fromBase36(trStr) : parseBase36BigInt(trStr);
+    const tamMask = parseInt(tamStr || '0', 36) || 0;
+    const clauses = CLAUSE_TEMPLATES.map((tpl, i) => {
+      const t = Number(trits % 3n); trits /= 3n;
+      const tier = t === 2 ? 'weird' : t === 1 ? 'mid' : 'base';
+      const tampered = Boolean(tamMask & (1 << i));
+      return { ...tpl, tier, tampered, current: tpl[tier] };
+    });
+    let playerName = '工作員';
+    if (nameHex) {
+      const nb = new Uint8Array(nameHex.match(/.{1,2}/g).map(h => parseInt(h, 16)));
+      playerName = new TextDecoder().decode(nb) || '工作員';
+    }
+    return { playerName, outcome, clauses };
+  } catch (e) { return null; }
+}
+function parseBase36BigInt(str) {
+  let acc = 0n;
+  for (const ch of (str || '0')) {
+    const v = parseInt(ch, 36);
+    if (!Number.isNaN(v)) acc = acc * 36n + BigInt(v);
+  }
+  return acc;
+}
+
+function buildTreatyPaperHTML(clauses, titleText) {
+  const rows = clauses.map(c => {
+    const cls = c.tier === 'weird' ? 'tp-row weird' : c.tier === 'mid' ? 'tp-row mid' : 'tp-row';
+    const badge = c.tampered ? '<span class="tp-badge">差替</span>' : (c.tier === 'weird' ? '<span class="tp-badge">奇文</span>' : '');
+    return `<div class="${cls}"><b>${c.label}</b>：${c.current}${badge}</div>`;
+  }).join('');
+  return `<div class="treaty-paper"><h3>${titleText}</h3>${rows}</div>`;
+}
+
+// ===== Three.js Scene =====
+const canvas = document.getElementById('scene-canvas');
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
+renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+renderer.setSize(window.innerWidth, window.innerHeight);
+renderer.setScissorTest(true);
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x161011);
+scene.fog = new THREE.FogExp2(0x161011, 0.032);
+
+const camera = new THREE.PerspectiveCamera(48, window.innerWidth / window.innerHeight, 0.1, 100);
+const parliamentCams = [
+  new THREE.PerspectiveCamera(45, 1, 0.1, 80),
+  new THREE.PerspectiveCamera(45, 1, 0.1, 80),
+  new THREE.PerspectiveCamera(45, 1, 0.1, 80),
+];
+parliamentCams[0].position.set(-28, 6.2, 11.5); parliamentCams[0].lookAt(-28, 1.4, -0.5);
+parliamentCams[1].position.set(0,   6.2, 11.5); parliamentCams[1].lookAt(0,   1.4, -0.5);
+parliamentCams[2].position.set(28,  6.2, 11.5); parliamentCams[2].lookAt(28,  1.4, -0.5);
+
+const VIEW_PRESETS = {
+  debate: [
+    { id: 'overview', label: '全員俯瞰', pos: [0, 8.2, 8.8], target: [0, 1.1, 0] },
+    { id: 'left',     label: '左列',     pos: [-5.6, 3.6, 2.2], target: [-0.4, 1.2, 0] },
+    { id: 'sheet',    label: '草案卓',   pos: [0, 4.4, 3.6], target: [0, 1.05, -0.4] },
+  ],
+  draft: [
+    { id: 'overview', label: '全員俯瞰', pos: [0, 8.2, 8.8], target: [0, 1.1, 0] },
+    { id: 'left',     label: '左列',     pos: [-5.6, 3.6, 2.2], target: [-0.4, 1.2, 0] },
+    { id: 'sheet',    label: '草案卓',   pos: [0, 4.4, 3.6], target: [0, 1.05, -0.4] },
+  ],
+  check: [
+    { id: 'overview', label: '6人俯瞰',  pos: [0, 8.0, 8.6], target: [0, 1.1, 0] },
+    { id: 'yeltsin',  label: 'エリツィン', pos: [-4.6, 3.2, 1.4], target: [-0.5, 1.3, -1.2] },
+    { id: 'sheet',    label: '審議卓',   pos: [0, 4.2, 3.6], target: [0, 1.05, -0.2] },
+  ],
+  sign: [
+    { id: 'overview', label: '6人俯瞰',  pos: [0, 8.0, 8.4], target: [0, 1.1, 0] },
+    { id: 'right',    label: '右列',     pos: [5.4, 3.4, 1.8], target: [0.4, 1.2, 0.2] },
+    { id: 'pen',      label: '署名卓',   pos: [0, 4.6, 3.8], target: [0, 1.05, 0] },
+  ],
+  ratify: [{ id: 'all3', label: '3議会並行', pos: [0, 6, 10], target: [0, 1, 0] }],
+};
+
+let activeViewId = 'overview';
+const camTargetPos = new THREE.Vector3(0, 8.2, 8.8);
+const camTargetLook = new THREE.Vector3(0, 1.1, 0);
+const currentLook = new THREE.Vector3(0, 1.1, 0);
+
+scene.add(new THREE.AmbientLight(0xd9c2a3, 0.82));
+const keyLight = new THREE.DirectionalLight(0xffdfa8, 1.35);
+keyLight.position.set(4, 12, 6); scene.add(keyLight);
+const hearthLight = new THREE.PointLight(0xff6a2b, 2.5, 18);
+hearthLight.position.set(0, 1.8, -5.8); scene.add(hearthLight);
+
+// 縦長密談ルーム
+const roomGroup = new THREE.Group();
+const floorMesh = new THREE.Mesh(new THREE.BoxGeometry(14, 0.3, 15), new THREE.MeshStandardMaterial({ color: 0x3b2820, roughness: 0.9, flatShading: true }));
+floorMesh.position.y = -0.15; roomGroup.add(floorMesh);
+const tableMesh = new THREE.Mesh(new THREE.BoxGeometry(2.7, 0.24, 7.8), new THREE.MeshStandardMaterial({ color: 0x5c3622, roughness: 0.72, flatShading: true }));
+tableMesh.position.set(0, 0.95, 0); roomGroup.add(tableMesh);
+const hearthMesh = new THREE.Mesh(new THREE.BoxGeometry(3.4, 2.5, 0.9), new THREE.MeshStandardMaterial({ color: 0x4b4442, flatShading: true }));
+hearthMesh.position.set(0, 1.25, -6.4); roomGroup.add(hearthMesh);
+const draftSheet = new THREE.Mesh(new THREE.BoxGeometry(1.45, 0.04, 1.85), new THREE.MeshStandardMaterial({ color: 0xf2e8d5, flatShading: true }));
+draftSheet.position.set(0, 1.09, -0.4); roomGroup.add(draftSheet);
+for (const bz of [-2.8, -1.0, 0.8, 2.6]) {
+  const bottle = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.09, 0.42, 7), new THREE.MeshStandardMaterial({ color: 0x88c999, roughness: 0.28, flatShading: true }));
+  bottle.position.set(bz < 0 ? -0.45 : 0.45, 1.28, bz); roomGroup.add(bottle);
+}
+scene.add(roomGroup);
+
+// ===== リザルト背景でたなびく国旗群（ソ連旗 / 独立15か国旗） =====
+const flagsGroup = new THREE.Group();
+flagsGroup.visible = false;
+scene.add(flagsGroup);
+
+const animatedFlags = [];
+function makeFlagMesh(w, h, colorHex, x, y, z) {
+  const geo = new THREE.PlaneGeometry(w, h, 14, 6);
+  const mat = new THREE.MeshStandardMaterial({ color: colorHex, side: THREE.DoubleSide, flatShading: true });
+  const mesh = new THREE.Mesh(geo, mat);
+  mesh.position.set(x, y, z);
+  const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, h + 2.2, 6), new THREE.MeshStandardMaterial({ color: 0xd4a64a }));
+  pole.position.set(x - w / 2, y - 0.8, z);
+  flagsGroup.add(pole);
+  flagsGroup.add(mesh);
+  animatedFlags.push({ mesh, geo, basePositions: Float32Array.from(geo.attributes.position.array), phase: Math.random() * 6 });
+}
+
+function buildResultFlags(isUnionSaved) {
+  while (flagsGroup.children.length) flagsGroup.remove(flagsGroup.children[0]);
+  animatedFlags.length = 0;
+  if (isUnionSaved) {
+    // 連邦が守られた：大きなソ連国旗がたなびく
+    makeFlagMesh(8.4, 4.6, 0xc61212, 0, 3.8, -3.5);
+    const star = new THREE.Mesh(new THREE.BoxGeometry(0.85, 0.85, 0.12), new THREE.MeshBasicMaterial({ color: 0xffd54f }));
+    star.position.set(-2.6, 4.8, -3.35);
+    flagsGroup.add(star);
+  } else {
+    // 崩壊：独立した15か国分の国旗カラーが並ぶ
+    const colors15 = [
+      0x1565c0, 0x1e88e5, 0x2e7d32, 0xd32f2f, 0x0288d1,
+      0x00897b, 0x5e35b1, 0xf9a825, 0x3949ab, 0x00acc1,
+      0x7cb342, 0xef6c00, 0x8d6e63, 0x546e7a, 0xc2185b,
+    ];
+    colors15.forEach((hex, idx) => {
+      const col = idx % 5 - 2;
+      const row = Math.floor(idx / 5) - 1;
+      makeFlagMesh(2.5, 1.4, hex, col * 3.1, 2.2 + row * 2.1, -3.5 - row * 0.6);
+    });
+  }
+  flagsGroup.visible = true;
+}
+
+// ===== 3国最高会議グラフィック =====
+const parliamentGroups = [];
+const parliamentBars = [];
+const parliamentVoteLamps = [];
+const PARLIAMENT_SPECS = [
+  { x: -28, accent: 0x1e56d6, secondary: 0xf4c430 },
+  { x: 0,   accent: 0x2e7d32, secondary: 0xc62828 },
+  { x: 28,  accent: 0xc62828, secondary: 0x1565c0 },
+];
+for (const ps of PARLIAMENT_SPECS) {
+  const g = new THREE.Group(); g.position.set(ps.x, 0, 0);
+  const floor = new THREE.Mesh(new THREE.BoxGeometry(16, 0.35, 12), new THREE.MeshStandardMaterial({ color: 0x231e22, flatShading: true }));
+  floor.position.y = -0.15; g.add(floor);
+  const tierBack = new THREE.Mesh(new THREE.BoxGeometry(14.5, 0.9, 4.5), new THREE.MeshStandardMaterial({ color: 0x352b2d, flatShading: true }));
+  tierBack.position.set(0, 0.45, 2.2); g.add(tierBack);
+  for (const px of [-6.8, -4.4, 4.4, 6.8]) {
+    const col = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.32, 6.2, 8), new THREE.MeshStandardMaterial({ color: 0xc9b89c, flatShading: true }));
+    col.position.set(px, 3.1, -3.6); g.add(col);
+  }
+  const banner = new THREE.Mesh(new THREE.BoxGeometry(8.2, 2.3, 0.3), new THREE.MeshStandardMaterial({ color: ps.accent, flatShading: true }));
+  banner.position.set(0, 4.3, -3.8); g.add(banner);
+  const stripe = new THREE.Mesh(new THREE.BoxGeometry(8.2, 0.72, 0.34), new THREE.MeshStandardMaterial({ color: ps.secondary, flatShading: true }));
+  stripe.position.set(0, 3.55, -3.78); g.add(stripe);
+  const rostrum = new THREE.Mesh(new THREE.BoxGeometry(3.4, 1.35, 1.5), new THREE.MeshStandardMaterial({ color: 0x5c3622, flatShading: true }));
+  rostrum.position.set(0, 0.68, -1.9); g.add(rostrum);
+  for (const side of [-1, 1]) {
+    for (let row = 0; row < 3; row++) {
+      const rz = -0.2 + row * 1.55, ry = 0.25 + row * 0.35;
+      const desk = new THREE.Mesh(new THREE.BoxGeometry(4.8, 0.22, 0.65), new THREE.MeshStandardMaterial({ color: 0x4e3224, flatShading: true }));
+      desk.position.set(side * 3.8, ry + 0.62, rz); g.add(desk);
+      for (let col = 0; col < 4; col++) {
+        const mp = new THREE.Group(); mp.position.set(side * (2.1 + col * 1.15), ry, rz + 0.25);
+        const body = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.72, 0.38), new THREE.MeshStandardMaterial({ color: 0x374151, flatShading: true }));
+        body.position.y = 0.45; mp.add(body);
+        const head = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.34, 0.32), new THREE.MeshStandardMaterial({ color: 0xd9a88a, flatShading: true }));
+        head.position.y = 1.02; mp.add(head);
+        g.add(mp);
+      }
+    }
+  }
+  const lamps = [];
+  for (let i = 0; i < 12; i++) {
+    const lamp = new THREE.Mesh(new THREE.BoxGeometry(0.45, 0.24, 0.22), new THREE.MeshBasicMaterial({ color: 0x69f0ae }));
+    lamp.position.set(-4.4 + i * 0.8, 2.55, -3.55); g.add(lamp); lamps.push(lamp);
+  }
+  parliamentVoteLamps.push(lamps);
+  const bar = new THREE.Mesh(new THREE.BoxGeometry(6.4, 0.42, 0.35), new THREE.MeshBasicMaterial({ color: 0xffd54f }));
+  bar.position.set(0, 1.95, -1.15); g.add(bar);
+  scene.add(g); parliamentGroups.push(g); parliamentBars.push(bar);
+}
+
+const fxParticles = [];
+function spawnFxParticles(x, y, z, colorHex, count = 14) {
+  for (let i = 0; i < count; i++) {
+    const m = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.09, 0.09), new THREE.MeshBasicMaterial({ color: colorHex }));
+    m.position.set(x, y, z); scene.add(m);
+    fxParticles.push({ mesh: m, vx: (Math.random()-0.5)*3.8, vy: 1.5+Math.random()*3.2, vz: (Math.random()-0.5)*3.8, life: 0.65 });
+  }
+}
+function triggerFlash(color = '#ffd54f', shake = 0.22) {
+  const fl = document.getElementById('fx-flash');
+  fl.style.background = color; fl.style.opacity = '0.28';
+  setTimeout(() => { fl.style.opacity = '0'; }, 90);
+  state.shake = Math.max(state.shake, shake);
+}
+
+function createLowPolyPerson(spec) {
+  const g = new THREE.Group(); g.position.set(spec.x, 0, spec.z);
+  const torso = new THREE.Mesh(new THREE.BoxGeometry(0.66, 0.92 * spec.scaleY, 0.44), new THREE.MeshStandardMaterial({ color: spec.suit, flatShading: true }));
+  torso.position.y = 1.22; g.add(torso);
+  const headMat = new THREE.MeshStandardMaterial({ color: 0xd9a88a, flatShading: true });
+  const head = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.46, 0.42), headMat);
+  head.position.y = 1.94 * spec.scaleY; g.add(head);
+  const hair = new THREE.Mesh(new THREE.BoxGeometry(0.45, 0.14, 0.44), new THREE.MeshStandardMaterial({ color: spec.hair, flatShading: true }));
+  hair.position.y = 2.18 * spec.scaleY; g.add(hair);
+
+  const tagEl = document.createElement('div'); tagEl.className = 'actor-tag'; tagEl.style.opacity = '0';
+  tagEl.innerHTML = `
+    <div class="bubble" style="display:none;"></div>
+    <div class="actor-head-bars">
+      <div class="actor-name-row"><span>${spec.name.slice(0,5)}</span><span class="actor-badge" style="display:none;"></span></div>
+      <div class="mini-bar drunk"><i></i></div>
+      <div class="blind-text" style="display:none;">酔い ???</div>
+      <div class="mini-bar sus"><i></i></div>
+    </div>
+  `;
+  document.getElementById('world-ui-layer').appendChild(tagEl);
+  return {
+    ...spec, group: g, head, headMat, tagEl,
+    bubbleEl: tagEl.querySelector('.bubble'),
+    badgeEl: tagEl.querySelector('.actor-badge'),
+    drunkBarEl: tagEl.querySelector('.mini-bar.drunk > i'),
+    drunkBarWrap: tagEl.querySelector('.mini-bar.drunk'),
+    blindEl: tagEl.querySelector('.blind-text'),
+    susBarEl: tagEl.querySelector('.mini-bar.sus > i'),
+    drunk: 0.12, passedOut: false, signProg: 0, signed: false, cooldown: 0, personalSus: 0, bubbleTimer: 0,
+  };
+}
+
+const DRAFTERS = [
+  createLowPolyPerson({ id: 'player',   name: 'プレイヤー',   suit: 0x2a3b4c, hair: 0x4b4642, x: -1.85, z:  2.7,  scaleY: 1.00 }),
+  createLowPolyPerson({ id: 'burbulis', name: 'ブルブリス',   suit: 0x3b3532, hair: 0x5c4b3c, x: -1.85, z:  0.6,  scaleY: 0.98 }),
+  createLowPolyPerson({ id: 'gaidar',   name: 'ガイダル',     suit: 0x3a3f47, hair: 0x706558, x: -1.85, z: -1.5,  scaleY: 1.04 }),
+  createLowPolyPerson({ id: 'shafray',  name: 'シャフライ',   suit: 0x283c36, hair: 0x8f8a82, x: -1.85, z: -3.2,  scaleY: 1.01 }),
+  createLowPolyPerson({ id: 'korot',    name: 'コロトチェニャ', suit: 0x463a30, hair: 0x7c7268, x:  1.85, z:  2.2,  scaleY: 1.00 }),
+  createLowPolyPerson({ id: 'ua_adv',   name: 'ウクライナ顧問', suit: 0x293b52, hair: 0x3b332d, x:  1.85, z:  0.0,  scaleY: 0.96 }),
+  createLowPolyPerson({ id: 'kozyrev',  name: 'コズイレフ',   suit: 0x363b47, hair: 0x6b625b, x:  1.85, z: -2.2,  scaleY: 1.02 }),
+];
+DRAFTERS.forEach(p => scene.add(p.group));
+
+const SIGNERS = [
+  createLowPolyPerson({ id: 'yeltsin',     name: 'エリツィン',     suit: 0x2c3442, hair: 0xd8dce3, x: -1.85, z: -2.4, scaleY: 1.08 }),
+  createLowPolyPerson({ id: 'kravchuk',    name: 'クラフチュク',   suit: 0x283c36, hair: 0xb7bcc2, x: -1.85, z:  0.0, scaleY: 1.01 }),
+  createLowPolyPerson({ id: 'shushkevich', name: 'シュシケーヴィチ', suit: 0x363b47, hair: 0xa6aab0, x: -1.85, z:  2.4, scaleY: 1.00 }),
+  createLowPolyPerson({ id: 'burbulis_s',  name: 'ブルブリス',     suit: 0x3b3532, hair: 0x5c4b3c, x:  1.85, z: -2.4, scaleY: 0.98 }),
+  createLowPolyPerson({ id: 'fokin',       name: 'フォキン',       suit: 0x453d38, hair: 0x8f949a, x:  1.85, z:  0.0, scaleY: 0.94 }),
+  createLowPolyPerson({ id: 'kebich',      name: 'ケビチ',         suit: 0x47332c, hair: 0x6f6862, x:  1.85, z:  2.4, scaleY: 1.03 }),
+];
+SIGNERS.forEach(p => { p.group.visible = false; scene.add(p.group); });
+
+const DEBATE_LINES = [
+  ['プレイヤー', 'まずはゴルバチョフ宛てに、3共和国連名の打開声明を出すべきだ。'],
+  ['ウクライナ顧問', '12月1日の国民投票で独立が信任された。連邦枠内の声明などキエフは飲めない。'],
+  ['ガイダル', '経済も配給も止まっている。声明文より実務の枠組みが必要だ。'],
+  ['シャフライ', '表現を落とすか、別の文書にするか……コズイレフ、国際法上の扱いは？'],
+  ['コズイレフ', '国連の席次と整合するなら、曖昧な文言は危険だ。'],
+  ['コロトチェニャ', 'まあ、冷える前に一口いこう。ミンスクの夜は長い。'],
+];
+
+const state = {
+  running: false, playerName: 'アレクサンドル・ヴォルコフ',
+  phase: 'debate', debateIdx: 0, draftIdx: 0, checkedIdx: 0,
+  clauses: CLAUSE_TEMPLATES.map(c => ({ ...c, current: c.base, tier: 'base', tampered: false })),
+  ratifyScore: [0.22, 0.22, 0.22], ratifyTicks: 0, absurdity: 0,
+  toastTimer: 0, suspicion: 0, combo: 0, gaze: 1, gazeTimer: 0, busy: false, shake: 0,
+  autoDeadline: 0, activePersons: [],
+};
+
+function resetAutoDeadline() {
+  state.autoDeadline = performance.now() + AUTO_ADVANCE_MS;
+}
+
+function showToast(msg) {
+  const el = document.getElementById('toast');
+  el.textContent = msg; el.classList.add('show'); state.toastTimer = 1.6;
+}
+function showPhaseBanner(text) {
+  const el = document.getElementById('phase-banner');
+  el.textContent = text; el.classList.add('show');
+  setTimeout(() => el.classList.remove('show'), 1200);
+}
+function setDialogue(speaker, text, showNext = true) {
+  document.getElementById('dialogue-box').classList.add('show');
+  document.getElementById('dialogue-speaker').textContent = speaker + '：';
+  document.getElementById('dialogue-text').textContent = text;
+  document.getElementById('dialogue-next').classList.toggle('hidden', !showNext);
+  const wrap = document.getElementById('speech-log');
+  const item = document.createElement('div');
+  item.className = 'log-item';
+  item.innerHTML = `<span class="li-sp">${speaker}</span>${text}`;
+  wrap.appendChild(item);
+  while (wrap.children.length > 2) wrap.removeChild(wrap.firstChild);
+  resetAutoDeadline();
+}
+
+const BUBBLE_LINES = {
+  drunk: ['もう一杯…', 'ろれつが…', 'いい酒だ…'],
+  alert: ['怪しいぞ…', '何だその文言', '見ているぞ'],
+  sign: ['ペンが滑る…', '急がねば', 'む…'],
+};
+function setBubble(person, text, kind = '') {
+  person.bubbleEl.textContent = text;
+  person.bubbleEl.className = 'bubble' + (kind ? ' ' + kind : '');
+  person.bubbleEl.style.display = 'block';
+  person.bubbleEl.style.opacity = '1';
+  person.bubbleTimer = 2.2;
+}
+
+const _v = new THREE.Vector3();
+function updateWorldTags(dt) {
+  const playerDrunk = DRAFTERS[0].drunk >= 0.85 || DRAFTERS[0].passedOut;
+  const veil = document.getElementById('drunk-veil');
+  veil.style.opacity = playerDrunk ? '1' : '0';
+  veil.style.backdropFilter = playerDrunk ? 'blur(2.2px)' : 'blur(0px)';
+
+  for (const p of [...DRAFTERS, ...SIGNERS]) {
+    const active = state.running && p.group.visible;
+    if (!active) { p.tagEl.style.opacity = '0'; continue; }
+    _v.set(p.x, 2.55 * p.scaleY + (p.passedOut ? -0.22 : 0), p.z).project(camera);
+    if (_v.z >= 1) { p.tagEl.style.opacity = '0'; continue; }
+    const sx = (_v.x * 0.5 + 0.5) * window.innerWidth;
+    const sy = (-_v.y * 0.5 + 0.5) * window.innerHeight;
+    p.tagEl.style.left = sx + 'px'; p.tagEl.style.top = sy + 'px'; p.tagEl.style.opacity = '1';
+
+    const hideDrunk = playerDrunk && p.id !== 'player';
+    p.drunkBarWrap.style.display = hideDrunk ? 'none' : 'block';
+    p.blindEl.style.display = hideDrunk ? 'block' : 'none';
+    p.drunkBarEl.style.width = Math.min(100, p.drunk * 72) + '%';
+    p.susBarEl.style.width = Math.min(100, p.personalSus * 100) + '%';
+
+    if (p.passedOut && !hideDrunk) { p.badgeEl.style.display = 'inline-block'; p.badgeEl.textContent = '泥酔'; }
+    else if (p.signed) { p.badgeEl.style.display = 'inline-block'; p.badgeEl.textContent = '済'; }
+    else p.badgeEl.style.display = 'none';
+
+    if (p.bubbleTimer > 0 && (p.bubbleTimer -= dt) <= 0) {
+      p.bubbleEl.style.opacity = '0'; p.bubbleEl.style.display = 'none';
+    }
+  }
+
+  state._bubbleTick = (state._bubbleTick || 0) - dt;
+  if (state._bubbleTick <= 0 && state.activePersons.length > 0) {
+    state._bubbleTick = 1.4 + Math.random() * 1.3;
+    const p = state.activePersons[Math.floor(Math.random() * state.activePersons.length)];
+    if (p.drunk >= 1.0) setBubble(p, BUBBLE_LINES.drunk[Math.floor(Math.random()*3)], 'drunk');
+    else if (p.personalSus >= 0.5) setBubble(p, BUBBLE_LINES.alert[Math.floor(Math.random()*3)], 'alert');
+    else if (state.phase === 'sign' && !p.signed) setBubble(p, BUBBLE_LINES.sign[Math.floor(Math.random()*3)], '');
+  }
+}
+
+function showClauseCard(clause) {
+  const card = document.getElementById('clause-card');
+  document.getElementById('cc-label').textContent = clause.label;
+  document.getElementById('cc-sub').textContent = state.phase === 'check' ? '視線低下で差替可' : '起草候補';
+  document.getElementById('cc-options').innerHTML = `
+    <div class="cc-opt base" data-tier="base">${clause.base}</div>
+    <div class="cc-opt mid" data-tier="mid">${clause.mid}</div>
+    <div class="cc-opt weird" data-tier="weird">${clause.weird}</div>
+  `;
+  card.classList.add('show');
+}
+function highlightClauseCard(tier) { document.querySelectorAll('#cc-options .cc-opt').forEach(o => o.classList.toggle('selected', o.dataset.tier === tier)); }
+function hideClauseCard() { document.getElementById('clause-card').classList.remove('show'); }
+
+function buildViewButtons() {
+  const bar = document.getElementById('view-bar'); bar.innerHTML = '';
+  const list = VIEW_PRESETS[state.phase] || VIEW_PRESETS.draft;
+  activeViewId = list[0].id; camTargetPos.set(...list[0].pos); camTargetLook.set(...list[0].target);
+  for (const p of list) {
+    const btn = document.createElement('button');
+    btn.className = 'view-btn' + (p.id === activeViewId ? ' active' : '');
+    btn.textContent = p.label;
+    btn.addEventListener('click', () => {
+      activeViewId = p.id; camTargetPos.set(...p.pos); camTargetLook.set(...p.target);
+      bar.querySelectorAll('.view-btn').forEach(b => b.classList.toggle('active', b === btn));
+    });
+    bar.appendChild(btn);
+  }
+}
+
+function syncActorVisibility() {
+  const isRatify = state.phase === 'ratify';
+  const isSignOrCheck = state.phase === 'check' || state.phase === 'sign';
+  roomGroup.visible = !isRatify;
+  DRAFTERS.forEach(p => { p.group.visible = !isRatify && !isSignOrCheck; });
+  SIGNERS.forEach(p => { p.group.visible = !isRatify && isSignOrCheck; });
+  parliamentGroups.forEach(g => { g.visible = isRatify; });
+  state.activePersons = isRatify ? [] : (isSignOrCheck ? SIGNERS : DRAFTERS);
+  document.getElementById('speech-log').classList.toggle('show', state.running && !isRatify);
+}
+
+function syncButtons() {
+  const isDebateOrDraft = state.phase === 'debate' || state.phase === 'draft';
+  const isCheck = state.phase === 'check', isSign = state.phase === 'sign', isRatify = state.phase === 'ratify';
+  document.getElementById('btn-serve-all').classList.toggle('hidden', !isDebateOrDraft && !isCheck);
+  document.getElementById('btn-serve-burbulis').classList.toggle('hidden', !isDebateOrDraft);
+  document.getElementById('btn-drink-self').classList.toggle('hidden', !isDebateOrDraft);
+  document.getElementById('btn-swap-clause').classList.toggle('hidden', !isCheck);
+  document.getElementById('btn-shake-desk').classList.toggle('hidden', !isSign);
+  document.getElementById('btn-spill-ink').classList.toggle('hidden', !isSign);
+  document.getElementById('btn-nudge-paper').classList.toggle('hidden', !isSign);
+  document.getElementById('btn-poke-signer').classList.toggle('hidden', !isSign);
+  document.getElementById('btn-ratify-heckle').classList.toggle('hidden', !isRatify);
+  document.getElementById('gaze-meter').classList.toggle('show', isCheck);
+}
+
+function renderDraftDrawer() {
+  document.getElementById('draft-clauses').innerHTML = state.clauses.map((c, i) => {
+    const cls = c.tier === 'weird' ? 'clause-item weird' : c.tier === 'mid' ? 'clause-item mid' : 'clause-item';
+    return `<div class="${cls}">${i < state.draftIdx ? '●' : '○'} ${c.label}: ${c.current}${c.tampered ? ' [差替]' : ''}</div>`;
+  }).join('');
+}
+
+function serveDrink(targetPerson) {
+  playTone(320, 480, 0.14, 'sine', 0.15);
+  const add = () => 0.14 + Math.random() * 0.22;
+  if (targetPerson) {
+    targetPerson.drunk = Math.min(1.45, targetPerson.drunk + add() * 1.25);
+    spawnFxParticles(targetPerson.x, 1.5, targetPerson.z, 0xffd54f, 10);
+    showToast(`${targetPerson.name}に注いだ`);
+  } else {
+    DRAFTERS.forEach(p => { p.drunk = Math.min(1.45, p.drunk + add()); });
+    SIGNERS.forEach(p => { p.drunk = Math.min(1.45, p.drunk + add() * 0.7); });
+    spawnFxParticles(0, 1.4, 0, 0xffd54f, 16);
+    showToast('場に酒を回した');
+  }
+}
+
+function setCombo(n) {
+  state.combo = n;
+  const el = document.getElementById('combo');
+  if (n >= 2) { el.textContent = `${n} COMBO!`; el.classList.add('show'); playTone(440+n*45, 660+n*55, 0.16); }
+  else el.classList.remove('show');
+}
+
+function addSuspicion(v, person = null) {
+  state.suspicion = Math.max(0, Math.min(1, state.suspicion + v));
+  const pct = Math.round(state.suspicion * 100);
+  document.getElementById('sus-fill').style.width = pct + '%';
+  document.getElementById('sus-pct').textContent = pct + '%';
+  if (person) person.personalSus = Math.min(1, person.personalSus + v * 1.2);
+  if (state.suspicion >= 1) {
+    playTone(150, 90, 0.4, 'sawtooth', 0.2); triggerFlash('#ff5252', 0.35);
+    showToast('怪しまれて強行突破された！');
+    if (state.phase === 'sign') SIGNERS.forEach(p => { p.signed = true; p.signProg = 1; });
+    else if (state.phase === 'check') {
+      state.clauses.forEach(c => { c.current = c.base; c.tier = 'base'; c.tampered = false; });
+      renderDraftDrawer(); state.suspicion = 0.5;
+    } else state.suspicion = 0.6;
+  }
+}
+
+// ===== 20秒自動進行対応のミニゲーム群（UI後始末を徹底） =====
+let activeMiniCleanup = null;
+function cleanupActiveMiniGame() {
+  if (activeMiniCleanup) { activeMiniCleanup(); activeMiniCleanup = null; }
+}
+
+function startPourQTE() {
+  cleanupActiveMiniGame();
+  return new Promise(resolve => {
+    const layer = document.getElementById('qte-layer'), cursor = document.getElementById('qte-cursor');
+    const zone = document.getElementById('qte-zone'), perfect = document.getElementById('qte-perfect');
+    const result = document.getElementById('qte-result'), closeBtn = document.getElementById('qte-close');
+    const track = document.getElementById('qte-track');
+    layer.classList.add('show'); result.textContent = ''; result.className = 'qte-result'; closeBtn.style.display = 'none';
+    const zs = 35 + Math.random()*25, zw = 22, ps = zs + 7, pw = 8;
+    zone.style.left = zs+'%'; zone.style.width = zw+'%'; perfect.style.left = ps+'%'; perfect.style.width = pw+'%';
+    let pos = 0, dir = 1, raf, judged = false;
+    function step() { pos += dir*1.45; if (pos>=100){pos=100;dir=-1;} if (pos<=0){pos=0;dir=1;} cursor.style.left=pos+'%'; raf=requestAnimationFrame(step); }
+    raf = requestAnimationFrame(step);
+    const finish = (grade, auto = false) => {
+      if (judged) return; judged = true; cancelAnimationFrame(raf);
+      window.removeEventListener('keydown', onKey); track.removeEventListener('click', onClick); clearTimeout(tm);
+      activeMiniCleanup = null;
+      if (auto) { layer.classList.remove('show'); resolve('bad'); return; }
+      result.className = 'qte-result ' + (grade==='perfect'?'good':grade==='good'?'ok':'bad');
+      result.textContent = grade==='perfect'?'完璧！':grade==='good'?'成功':'失敗…';
+      closeBtn.style.display = 'inline-block';
+      closeBtn.onclick = () => { layer.classList.remove('show'); resolve(grade); };
+    };
+    const onClick = () => {
+      const grade = (pos>=ps && pos<=ps+pw) ? 'perfect' : (pos>=zs && pos<=zs+zw) ? 'good' : 'bad';
+      finish(grade, false);
+    };
+    const onKey = (e) => { if (e.code==='Space'){ e.preventDefault(); onClick(); } };
+    const tm = setTimeout(() => finish('bad', true), AUTO_ADVANCE_MS);
+    activeMiniCleanup = () => finish('bad', true);
+    window.addEventListener('keydown', onKey); track.addEventListener('click', onClick);
+  });
+}
+
+function startStopGauge() {
+  cleanupActiveMiniGame();
+  return new Promise(resolve => {
+    const wrap = document.getElementById('stop-gauge'), cursor = document.getElementById('sg-cursor'), track = document.getElementById('sg-track');
+    wrap.classList.add('show');
+    // 疑念度が高いほど奇文(weird)ゾーンが狭くなる
+    const weirdW = Math.max(4, Math.round(15 * (1 - state.suspicion * 0.72)));
+    const midW = 18;
+    const baseW = 100 - (weirdW + midW) * 2;
+    const zones = [
+      { el: document.getElementById('sg-weird-l'), s: 0, w: weirdW, tier: 'weird' },
+      { el: document.getElementById('sg-mid-l'),   s: weirdW, w: midW, tier: 'mid' },
+      { el: document.getElementById('sg-base'),    s: weirdW + midW, w: baseW, tier: 'base' },
+      { el: document.getElementById('sg-mid-r'),   s: weirdW + midW + baseW, w: midW, tier: 'mid' },
+      { el: document.getElementById('sg-weird-r'), s: 100 - weirdW, w: weirdW, tier: 'weird' },
+    ];
+    zones.forEach(z => { z.el.style.left = z.s+'%'; z.el.style.width = z.w+'%'; });
+    let pos = 0, dir = 1, raf, done = false;
+    const speed = 1.25 + Math.random()*0.55;
+    function step() { pos += dir*speed; if (pos>=100){pos=100;dir=-1;} if (pos<=0){pos=0;dir=1;} cursor.style.left=pos+'%'; raf=requestAnimationFrame(step); }
+    raf = requestAnimationFrame(step);
+    const finish = (tier) => {
+      if (done) return; done = true; cancelAnimationFrame(raf);
+      window.removeEventListener('keydown', onKey); track.removeEventListener('click', onClick); clearTimeout(tm);
+      activeMiniCleanup = null; wrap.classList.remove('show'); resolve(tier);
+    };
+    const onClick = () => {
+      const z = zones.find(z => pos>=z.s && pos<=z.s+z.w) || zones[2];
+      playTone(z.tier==='weird'?620:380, z.tier==='weird'?880:460, 0.14);
+      finish(z.tier);
+    };
+    const onKey = (e) => { if (e.code==='Space'){ e.preventDefault(); onClick(); } };
+    const tm = setTimeout(() => finish('base'), AUTO_ADVANCE_MS);
+    activeMiniCleanup = () => finish('base');
+    window.addEventListener('keydown', onKey); track.addEventListener('click', onClick);
+  });
+}
+
+function startRhythmHit() {
+  cleanupActiveMiniGame();
+  return new Promise(resolve => {
+    const wrap = document.getElementById('rhythm-bar'), target = document.getElementById('rh-target'), pen = document.getElementById('rh-pen'), track = document.getElementById('rh-track');
+    wrap.classList.add('show');
+    const tp = 30 + Math.random()*38; target.style.left = tp+'%';
+    let pos = 0, dir = 1, raf, done = false;
+    function step() { pos += dir*1.35; if (pos>=100){pos=100;dir=-1;} if (pos<=0){pos=0;dir=1;} pen.style.left=pos+'%'; raf=requestAnimationFrame(step); }
+    raf = requestAnimationFrame(step);
+    const finish = (grade) => {
+      if (done) return; done = true; cancelAnimationFrame(raf);
+      window.removeEventListener('keydown', onKey); track.removeEventListener('click', onClick); clearTimeout(tm);
+      activeMiniCleanup = null; wrap.classList.remove('show'); resolve(grade);
+    };
+    const onClick = () => {
+      const d = Math.abs(pos - (tp + 14));
+      finish(d < 8 ? 'perfect' : d < 17 ? 'good' : 'bad');
+    };
+    const onKey = (e) => { if (e.code==='Space'){ e.preventDefault(); onClick(); } };
+    const tm = setTimeout(() => finish('bad'), AUTO_ADVANCE_MS);
+    activeMiniCleanup = () => finish('bad');
+    window.addEventListener('keydown', onKey); track.addEventListener('click', onClick);
+  });
+}
+
+// ===== フェーズ遷移 =====
+function evaluateStage2Statement() {
+  const burb = DRAFTERS.find(p => p.id === 'burbulis').drunk;
+  const othersAvg = DRAFTERS.filter(p => p.id !== 'burbulis').reduce((s,p)=>s+p.drunk,0)/(DRAFTERS.length-1);
+  if (burb>=0.58 && burb<=0.82 && othersAvg>=0.48 && othersAvg<=0.76) {
+    setDialogue('シャフライ', '長官、また極端な冗談を。ゴルバチョフへの声明で十分だ。', false);
+    triggerFlash('#ffd54f', 0.25); setTimeout(() => finishGame('statement'), 1200); return;
+  }
+  state.phase = 'draft'; state.draftIdx = 0;
+  buildViewButtons(); syncActorVisibility(); syncButtons();
+  showPhaseBanner('12/7 深夜：草案作成');
+  setDialogue('ブルブリス', '草案を書き始める。20秒で自動進行するぞ。');
+  showClauseCard(state.clauses[0]); highlightClauseCard('base');
+}
+
+function enterCheckPhase() {
+  state.phase = 'check'; state.checkedIdx = 0; state.gaze = 1; state.gazeTimer = 1.0;
+  buildViewButtons(); syncActorVisibility(); syncButtons();
+  showPhaseBanner('12/8 午前：首脳チェック');
+  setDialogue('エリツィン', `${state.clauses[0].label}を確認する。視線が下がった瞬間に差し替えだ。`);
+  showClauseCard(state.clauses[0]); highlightClauseCard(state.clauses[0].tier);
+}
+
+function enterSignPhase() {
+  state.phase = 'sign'; hideClauseCard();
+  buildViewButtons(); syncActorVisibility(); syncButtons();
+  showPhaseBanner('12/8 午後：6人署名');
+  setDialogue('シュシケーヴィチ', '署名に入る。妨害はリズムよく決めろ。', false);
+}
+
+function enterRatifyPhase() {
+  state.phase = 'ratify'; state.ratifyTicks = 0;
+  state.absurdity = state.clauses.filter(c => c.tier === 'weird' || c.tampered).length;
+  hideClauseCard(); buildViewButtons(); syncActorVisibility(); syncButtons();
+  showPhaseBanner('12/10〜12：3国最高議会');
+  setDialogue('議長団', '3国最高会議で審議中。ヤジ連打でランプを赤く染めて否決へ追い込め！');
+}
+
+async function advanceDialogue() {
+  if (!state.running || state.busy) return;
+  if (state.phase === 'debate') {
+    state.debateIdx++;
+    if (state.debateIdx < DEBATE_LINES.length) setDialogue(...DEBATE_LINES[state.debateIdx]);
+    else evaluateStage2Statement();
+    return;
+  }
+  if (state.phase === 'draft') {
+    if (DRAFTERS.filter(p=>p.passedOut).length >= Math.ceil(DRAFTERS.length*0.5)) {
+      state.clauses.forEach(c => { c.current=c.base; c.tier='base'; c.tampered=false; });
+      state.draftIdx = state.clauses.length; renderDraftDrawer(); enterCheckPhase(); return;
+    }
+    if (state.draftIdx < state.clauses.length) {
+      const c = state.clauses[state.draftIdx];
+      showClauseCard(c); highlightClauseCard('base');
+      state.busy = true; const tier = await startStopGauge(); state.busy = false;
+      highlightClauseCard(tier);
+      const avgDrunk = DRAFTERS.reduce((s,p)=>s+p.drunk,0)/DRAFTERS.length;
+      let finalTier = tier;
+      if (state.suspicion > 0.55 && tier === 'weird' && Math.random() < state.suspicion) finalTier = 'mid';
+      if (avgDrunk>0.9 && tier==='base') finalTier='mid';
+      if (avgDrunk<0.3 && tier==='weird') finalTier='mid';
+      c.current = c[finalTier]; c.tier = finalTier; state.draftIdx++; renderDraftDrawer();
+      if (finalTier==='weird'){ setCombo(state.combo+1); addSuspicion(0.06); spawnFxParticles(0,1.3,-0.2,0xff3b30,14); triggerFlash('#ff5252',0.14); }
+      else setCombo(0);
+      await new Promise(r => setTimeout(r, 300));
+      const nextC = state.clauses[state.draftIdx];
+      if (nextC){ showClauseCard(nextC); highlightClauseCard('base'); } else hideClauseCard();
+      setDialogue(DRAFTERS[state.draftIdx % DRAFTERS.length].name, `${c.label}を起草した`);
+    } else enterCheckPhase();
+    return;
+  }
+  if (state.phase === 'check') {
+    state.checkedIdx++;
+    if (state.checkedIdx < state.clauses.length) {
+      const c = state.clauses[state.checkedIdx];
+      showClauseCard(c); highlightClauseCard(c.tier);
+      setDialogue('エリツィン', `${c.label}を確認中：「${c.current}」`);
+    } else enterSignPhase();
+    return;
+  }
+  if (state.phase === 'ratify') {
+    state.ratifyTicks++;
+    const vetoFactor = Math.min(0.24, state.absurdity * 0.032);
+    state.ratifyScore = state.ratifyScore.map(v => Math.max(0, Math.min(1, v + (0.14 - vetoFactor + (Math.random()-0.5)*0.05))));
+    parliamentBars.forEach((b, i) => { b.scale.x = Math.max(0.05, state.ratifyScore[i]); });
+    parliamentVoteLamps.forEach((lamps, gi) => {
+      const vetoCount = Math.round((1 - state.ratifyScore[gi]) * lamps.length);
+      lamps.forEach((l, li) => l.material.color.setHex(li < vetoCount ? 0xff5252 : 0x69f0ae));
+    });
+    if (state.ratifyTicks >= 5) {
+      const avgRat = state.ratifyScore.reduce((a,b)=>a+b,0)/3;
+      finishGame((avgRat < 0.62 || state.absurdity >= 6) ? 'repealed' : 'alma_ata');
+    } else setDialogue('議長団', `審議 ${state.ratifyTicks}/5 完了。ヤジ連打しつつ次へ。`);
+  }
+}
+
+document.getElementById('dialogue-box').addEventListener('click', advanceDialogue);
+
+function getRussianSovietEval(outcome, weirdCount, suspicion) {
+  if (outcome === 'statement') return '「連邦の枠組みを壊さず踏みとどまった。モスクワの良識はまだ生きている。」';
+  if (outcome === 'repealed') return `「奇文${weirdCount}件で協定を粉砕したとは見事な工作だ。最高会議はこれを否決する。」`;
+  if (suspicion > 0.7) return '「疑念を招きすぎた。批准の場でも主導権を握れなかった。」';
+  return '「批准を止めきれなかったか。だが、この記録は歴史の法廷に残る。」';
+}
+
+function finishGame(outcome) {
+  cleanupActiveMiniGame();
+  state.running = false; hideClauseCard();
+  document.getElementById('top-stack').classList.remove('show');
+  document.getElementById('bottom-stack').classList.remove('show');
+  document.getElementById('speech-log').classList.remove('show');
+  document.getElementById('draft-drawer').classList.remove('show');
+  document.getElementById('drunk-veil').style.opacity = '0';
+  document.querySelectorAll('.actor-tag').forEach(el => { el.style.opacity = '0'; });
+
+  // 背景の3D旗演出
+  roomGroup.visible = false;
+  parliamentGroups.forEach(g => { g.visible = false; });
+  const isUnionSaved = outcome !== 'alma_ata';
+  buildResultFlags(isUnionSaved);
+  camera.position.set(0, 3.2, 8.8);
+  currentLook.set(0, 2.8, -3.5);
+  camTargetPos.set(0, 3.2, 8.8);
+  camTargetLook.set(0, 2.8, -3.5);
+
+  const modal = document.getElementById('end-modal');
+  const weirdCount = state.clauses.filter(c=>c.tier==='weird').length;
+  const tamperedCount = state.clauses.filter(c=>c.tampered).length;
+  const shareUrl = encodeShortTreatyUrl(state.playerName, outcome, state.clauses);
+
+  document.getElementById('end-title').textContent = OUTCOME_LABELS[outcome];
+  document.getElementById('end-body').innerHTML = `${state.playerName}の介入結果（奇文 ${weirdCount}件 / 差替 ${tamperedCount}件）。`;
+  document.getElementById('end-rs-eval').textContent = `ロシア最高議会評価：${getRussianSovietEval(outcome, weirdCount, state.suspicion)}`;
+  document.getElementById('end-treaty-preview').innerHTML =
+    outcome === 'statement' ? '' : buildTreatyPaperHTML(state.clauses, '仕上がったベロヴェーシ合意草案');
+  document.getElementById('end-actions').innerHTML = `
+    <a class="modal-btn link-prev" href="${PREVIOUS_GAME_URL}">前作へ</a>
+    <a class="modal-btn home" href="../">ホームへ</a>
+    <button class="modal-btn x-share" id="share-x-btn">Xに投稿</button>
+    <button class="modal-btn ghost" id="retry-btn">もう一度</button>
+  `;
+  modal.classList.add('show');
+  document.getElementById('retry-btn').addEventListener('click', startGame);
+  document.getElementById('share-x-btn').addEventListener('click', () => {
+    const txt = `#ベロヴェーシ密談妨害 ${state.playerName} 奇文${weirdCount} ${shareUrl}`;
+    window.open(`https://twitter.com/intent/tweet?text=${encodeURIComponent(txt)}`, '_blank', 'noopener');
+  });
+}
+
+function startGame() {
+  cleanupActiveMiniGame();
+  flagsGroup.visible = false;
+  state.playerName = document.getElementById('player-name-input').value.trim() || 'アレクサンドル・ヴォルコフ';
+  DRAFTERS[0].name = state.playerName;
+  document.getElementById('start-modal').classList.remove('show');
+  document.getElementById('end-modal').classList.remove('show');
+  document.getElementById('shared-modal').classList.remove('show');
+  document.getElementById('top-stack').classList.add('show');
+  document.getElementById('bottom-stack').classList.add('show');
+  document.getElementById('speech-log').innerHTML = '';
+  state.running = true; state.busy = false; state.phase = 'debate';
+  state.debateIdx = 0; state.draftIdx = 0; state.checkedIdx = 0;
+  state.ratifyScore = [0.22, 0.22, 0.22]; state.ratifyTicks = 0;
+  state.clauses = CLAUSE_TEMPLATES.map(c => ({ ...c, current: c.base, tier: 'base', tampered: false }));
+  state.suspicion = 0; state.combo = 0; state.gaze = 1; state.gazeTimer = 0;
+  DRAFTERS.forEach(p => { p.drunk=0.12; p.passedOut=false; p.personalSus=0; p.bubbleTimer=0; });
+  SIGNERS.forEach(p => { p.drunk=0.10; p.passedOut=false; p.personalSus=0; p.signProg=0; p.signed=false; p.cooldown=0; p.bubbleTimer=0; });
+  document.getElementById('sus-fill').style.width = '0%'; document.getElementById('sus-pct').textContent = '0%';
+  buildViewButtons(); syncActorVisibility(); syncButtons(); renderDraftDrawer(); hideClauseCard();
+  setDialogue(...DEBATE_LINES[0]);
+}
+
+document.getElementById('start-btn').addEventListener('click', startGame);
+document.getElementById('btn-serve-all').addEventListener('click', () => serveDrink(null));
+document.getElementById('btn-drink-self').addEventListener('click', () => serveDrink(DRAFTERS[0]));
+document.getElementById('btn-toggle-draft').addEventListener('click', () => document.getElementById('draft-drawer').classList.toggle('show'));
+document.getElementById('close-drawer').addEventListener('click', () => document.getElementById('draft-drawer').classList.remove('show'));
+
+document.getElementById('btn-serve-burbulis').addEventListener('click', async () => {
+  if (!state.running || state.busy) return;
+  state.busy = true; const g = await startPourQTE(); state.busy = false;
+  const target = DRAFTERS[1];
+  target.drunk = Math.min(1.45, target.drunk + (0.18 + Math.random()*0.18)*(g==='perfect'?1.6:g==='good'?1.2:0.6));
+  if (g==='bad'){ addSuspicion(0.08, target); setBubble(target,'何をする！','alert'); }
+  setCombo(g==='perfect'?state.combo+1:0);
+});
+
+document.getElementById('btn-swap-clause').addEventListener('click', () => {
+  if (!state.running || state.phase!=='check' || state.busy) return;
+  const yeltsin = SIGNERS.find(p=>p.id==='yeltsin');
+  if (state.gaze > 0.5) { addSuspicion(0.18, yeltsin); setBubble(yeltsin,'何をしている？','alert'); showToast('エリツィンと目が合った！'); return; }
+  const c = state.clauses[Math.max(0, Math.min(state.clauses.length-1, state.checkedIdx))];
+  c.current = c.weird; c.tier = 'weird'; c.tampered = true;
+  renderDraftDrawer(); showClauseCard(c); highlightClauseCard('weird');
+  setCombo(state.combo+1); showToast(`${c.label}を差し替えた！`);
+});
+
+async function disruptWithRhythm(label, penalty, suspicionGain) {
+  if (!state.running || state.phase!=='sign' || state.busy) return;
+  state.busy = true; const g = await startRhythmHit(); state.busy = false;
+  const mult = g==='perfect'?1.55:g==='good'?1.0:0.4;
+  SIGNERS.forEach(p => { if (!p.signed){ p.signProg = Math.max(0, p.signProg - penalty*mult); p.cooldown = 1.05; } });
+  addSuspicion(suspicionGain*(1.4-mult*0.5));
+  setCombo(g==='perfect'?state.combo+1:0); showToast(`${label}（${g}）`);
+}
+document.getElementById('btn-shake-desk').addEventListener('click', () => disruptWithRhythm('机を揺らした', 0.16, 0.25));
+document.getElementById('btn-spill-ink').addEventListener('click', () => disruptWithRhythm('インクをこぼした', 0.26, 0.42));
+document.getElementById('btn-nudge-paper').addEventListener('click', () => disruptWithRhythm('紙をずらした', 0.14, 0.18));
+document.getElementById('btn-poke-signer').addEventListener('click', () => disruptWithRhythm('つっついた', 0.19, 0.30));
+
+document.getElementById('btn-ratify-heckle').addEventListener('click', () => {
+  if (!state.running || state.phase!=='ratify') return;
+  playTone(340, 560, 0.08, 'triangle', 0.16);
+  state.ratifyScore = state.ratifyScore.map(v => Math.max(0, v - 0.045));
+  parliamentBars.forEach((b, i) => { b.scale.x = Math.max(0.05, state.ratifyScore[i]); });
+  const tx = [-28, 0, 28][Math.floor(Math.random()*3)];
+  spawnFxParticles(tx, 1.8, -1.5, 0xffd54f, 10);
+  state.shake = Math.max(state.shake, 0.12);
+});
+
+function updateVisualDrunk(list, dt, now) {
+  for (const p of list) {
+    if (p.drunk>=1.28) p.passedOut=true; else if (p.drunk<0.85) p.passedOut=false;
+    p.drunk = Math.max(0, p.drunk - dt*0.045);
+    const red = Math.min(1, p.drunk/1.15);
+    p.headMat.color.setRGB(0.85+red*0.15, 0.65-red*0.24, 0.54-red*0.24);
+    p.head.rotation.z = p.passedOut ? 0.55 : Math.sin(now*0.004+p.x)*p.drunk*0.22;
+    p.group.position.y = p.passedOut ? -0.22 : 0;
+  }
+}
+
+function updateFlags(now) {
+  if (!flagsGroup.visible) return;
+  for (const f of animatedFlags) {
+    const pos = f.geo.attributes.position;
+    for (let i = 0; i < pos.count; i++) {
+      const bx = f.basePositions[i * 3];
+      const by = f.basePositions[i * 3 + 1];
+      const wave = Math.sin(now * 0.005 + bx * 0.9 + f.phase) * 0.22 * ((bx + 4) / 8);
+      pos.setZ(i, wave);
+    }
+    pos.needsUpdate = true;
+  }
+}
+
+let lastTime = performance.now();
+function loop(now) {
+  const dt = Math.min((now-lastTime)/1000, 0.08); lastTime = now;
+  hearthLight.intensity = 2.1 + Math.sin(now*0.013)*0.35;
+  if (state.toastTimer>0 && (state.toastTimer-=dt)<=0) document.getElementById('toast').classList.remove('show');
+
+  for (let i=fxParticles.length-1; i>=0; i--) {
+    const pt = fxParticles[i];
+    pt.mesh.position.x += pt.vx*dt; pt.mesh.position.y += pt.vy*dt; pt.mesh.position.z += pt.vz*dt;
+    pt.vy -= 7.5*dt; pt.life -= dt;
+    if (pt.life<=0){ scene.remove(pt.mesh); fxParticles.splice(i,1); }
+  }
+  updateFlags(now);
+
+  if (state.running) {
+    updateVisualDrunk(DRAFTERS, dt, now); updateVisualDrunk(SIGNERS, dt, now);
+    if (state.phase==='check') {
+      state.gazeTimer -= dt;
+      if (state.gazeTimer<=0){
+        // 疑念が高いほどよそ見時間が短くなる
+        const lookAway = Math.max(0.35, 1.5 * (1 - state.suspicion * 0.72));
+        state.gazeTimer = 0.7 + Math.random() * lookAway;
+        state.gaze = Math.random() < (0.55 + state.suspicion * 0.32) ? 1 : 0;
+      }
+      document.getElementById('gaze-fill').style.width = (state.gaze*100)+'%';
+      document.getElementById('gaze-state').textContent = state.gaze>0.5?'監視中':'よそ見';
+    }
+    updateWorldTags(dt);
+
+    // 20秒オート進行
+    const remSec = Math.max(0, Math.ceil((state.autoDeadline - now) / 1000));
+    document.getElementById('hud-auto-sec').textContent = remSec;
+    if (now >= state.autoDeadline) {
+      resetAutoDeadline();
+      if (state.busy) cleanupActiveMiniGame();
+      else advanceDialogue();
+    }
+
+    if (state.phase==='sign') {
+      let signedTotal = 0;
+      for (const p of SIGNERS) {
+        if (p.signed){ signedTotal++; continue; }
+        if (p.cooldown>0) p.cooldown-=dt; else p.signProg=Math.min(1, p.signProg+dt*0.06);
+        if (p.signProg>=1){ p.signed=true; signedTotal++; }
+      }
+      document.getElementById('hud-sign-cnt').textContent = signedTotal;
+      if (signedTotal>=SIGNERS.length) enterRatifyPhase();
+    }
+    const phaseLabel = { debate:'口論', draft:'草案', check:'確認', sign:'署名', ratify:'議会' }[state.phase];
+    const dateLabel = { debate:'12/07 20:30', draft:'12/07 23:40', check:'12/08 10:15', sign:'12/08 14:10', ratify:'12/10-12' }[state.phase];
+    document.getElementById('hud-date').textContent = dateLabel;
+    document.getElementById('hud-phase').textContent = phaseLabel;
+    document.getElementById('hud-player').textContent = state.playerName;
+    document.getElementById('hud-draft-pct').textContent = Math.round((state.draftIdx/state.clauses.length)*100);
+  }
+
+  const w = window.innerWidth, h = window.innerHeight;
+  renderer.setViewport(0,0,w,h); renderer.setScissor(0,0,w,h);
+  state.shake = Math.max(0, state.shake - dt*1.4);
+  const sx = (Math.random()-0.5)*state.shake, sy = (Math.random()-0.5)*state.shake;
+
+  if (state.phase==='ratify' && state.running) {
+    const third = Math.floor(w/3);
+    parliamentCams.forEach((pc, i) => {
+      const x = i*third, sw = (i===2)?(w-x):third;
+      pc.aspect = Math.max(0.4, sw/h); pc.updateProjectionMatrix();
+      renderer.setViewport(x,0,sw,h); renderer.setScissor(x,0,sw,h);
+      renderer.render(scene, pc);
+    });
+  } else {
+    camera.aspect = w/h; camera.updateProjectionMatrix();
+    camera.position.lerp(camTargetPos, Math.min(1, dt*6));
+    camera.position.x += sx; camera.position.y += sy;
+    currentLook.lerp(camTargetLook, Math.min(1, dt*6));
+    camera.lookAt(currentLook);
+    renderer.render(scene, camera);
+  }
+  requestAnimationFrame(loop);
+}
+requestAnimationFrame(loop);
+
+window.addEventListener('resize', () => renderer.setSize(window.innerWidth, window.innerHeight));
+
+const sharedTreaty = decodeShortTreatyFromQuery();
+if (sharedTreaty) {
+  document.getElementById('start-modal').classList.remove('show');
+  const m = document.getElementById('shared-modal');
+  const weirdCnt = sharedTreaty.clauses.filter(c=>c.tier==='weird').length;
+  const tamperedCnt = sharedTreaty.clauses.filter(c=>c.tampered).length;
+  document.getElementById('shared-title').textContent = `${sharedTreaty.playerName} が仕上げた合意文面`;
+  document.getElementById('shared-meta').innerHTML = `結末：<b>${OUTCOME_LABELS[sharedTreaty.outcome]||sharedTreaty.outcome}</b> / 奇文：<b>${weirdCnt}件</b> / 差替：<b>${tamperedCnt}件</b>`;
+  document.getElementById('shared-paper').innerHTML = buildTreatyPaperHTML(sharedTreaty.clauses, '記録全文');
+  m.classList.add('show');
+  document.getElementById('play-from-shared-btn').addEventListener('click', () => {
+    const u = new URL(window.location.href); u.searchParams.delete('t');
+    window.history.replaceState({}, '', u.toString());
+    m.classList.remove('show'); document.getElementById('start-modal').classList.add('show');
+  });
+}
+</script>
+</body>
+</html>
