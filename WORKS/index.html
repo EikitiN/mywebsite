@@ -39,15 +39,22 @@
 <body>
     <div id="header-container"></div>
     <div class="main" id="main">
-    <p>
-        作品の紹介
-    </p>
-    <a href="1_graph_paper/"><p>可変原稿用紙</p></a>
+    <div class="one_work">
+        <a href="1_graph_paper/"><p>可変原稿用紙</p></a>
+        <div class="texts">
+            <p>縦横それぞれのマス目の数を変えられます。文集など、マス目が決まっているものでの見栄えなどを確かめられます</p>
+        </div>
+    </div>
+    <div class="one_work">
+        <a href="../../-POS-/"><p>オフラインPOSシステムモドキ</p></a><a href="2_POS_system_manual/"><p>取扱説明書</p></a>
+        <div class=text><p>学校祭など、限られた環境での販売個数確認などのために使えます。</p>
+        <p>オフラインで動作し、バーコードを読み取ることができます。使い方詳細は<a href="2_POS_system_manual/">こちら</a></p></div>
+    </div>
     </div>
     <div id="footer-container"></div>
 
     <script src="/mywebsite/JavaScript/AllPages.js"></script>
-    <script>
+    <!--<script>
         (async () => {
             const container = document.getElementById("latest");
             try {
@@ -104,5 +111,6 @@
         })();
 
     </script>
+    -->
 </body>
 </html>
