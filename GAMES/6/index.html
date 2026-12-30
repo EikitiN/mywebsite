@@ -1,0 +1,3752 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>理不尽トロッコ問題 3D</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  html, body { width: 100%; height: 100%; overflow: hidden; background: #000; }
+  body {
+    color: #fff;
+    font-family: 'Hiragino Sans', 'Meiryo', sans-serif;
+    user-select: none; -webkit-user-select: none;
+    touch-action: none; position: fixed; inset: 0;
+  }
+  #game-container { position: fixed; inset: 0; z-index: 1; }
+  #hud {
+    position: fixed; top: 0; left: 0; width: 100%;
+    padding: 8px 12px; display: flex; justify-content: space-between;
+    align-items: flex-start; font-size: 12px; z-index: 20;
+    pointer-events: none; text-shadow: 0 0 6px #000;
+    gap: 8px; flex-wrap: wrap;
+  }
+  #hud .left, #hud .right { display: flex; flex-direction: column; gap: 1px; }
+  #hud .right { text-align: right; }
+  #hud b { color: #ffcc00; }
+  #target-labels {
+    position: fixed; top: 34px; left: 50%;
+    transform: translateX(-50%);
+    display: flex; gap: 16px; z-index: 22;
+    pointer-events: none; text-shadow: 0 0 6px #000;
+  }
+  .target-label {
+    background: rgba(10,10,25,0.85); border: 2px solid #555;
+    border-radius: 10px; padding: 5px 12px;
+    font-size: 12px; font-weight: bold;
+    display: flex; align-items: center; gap: 6px;
+    box-shadow: 0 3px 10px rgba(0,0,0,0.6);
+    white-space: nowrap;
+  }
+  .target-label.back { border-color: #99bbff; }
+  .target-label.front { border-color: #ffbb88; }
+  .target-label.back .side { color: #99bbff; }
+  .target-label.front .side { color: #ffbb88; }
+  .target-label .name { color: #fff; }
+  #bubble-layer {
+    position: fixed; top: 110px; right: 12px;
+    width: 280px; max-height: 60vh;
+    display: flex; flex-direction: column-reverse; gap: 6px;
+    z-index: 45; pointer-events: none; overflow: hidden;
+  }
+  .bubble {
+    background: #1a1a2a; border: 2px solid #555;
+    border-radius: 12px; padding: 7px 11px;
+    font-size: 12px; line-height: 1.5;
+    box-shadow: 0 4px 16px rgba(0,0,0,0.7);
+    animation: bubbleIn 0.25s ease-out;
+    pointer-events: auto; cursor: pointer;
+    position: relative; flex-shrink: 0;
+  }
+  .bubble.praise { border-color: #ffcc00; background: #2a2a1a; color: #ffe9a8; }
+  @keyframes bubbleIn {
+    from { opacity: 0; transform: translateX(20px); }
+    to { opacity: 1; transform: translateX(0); }
+  }
+  .bubble.fadeout { animation: bubbleOut 0.3s ease-in forwards; }
+  @keyframes bubbleOut {
+    from { opacity: 1; transform: translateX(0); }
+    to { opacity: 0; transform: translateX(20px); }
+  }
+  #decision-ui {
+    position: fixed; top: 44%; left: 50%; transform: translateX(-50%);
+    display: flex; gap: 14px; z-index: 30;
+  }
+  #decision-ui button {
+    padding: 12px 24px; font-size: 15px; font-weight: bold;
+    border: none; border-radius: 10px; cursor: pointer;
+    box-shadow: 0 4px 14px rgba(0,0,0,0.5); color: #fff;
+  }
+  #btn-back { background: #2a5aaa; }
+  #btn-front { background: #aa5a2a; }
+  #btn-back:hover { background: #3a6abb; }
+  #btn-front:hover { background: #bb6a3a; }
+  #decision-ui button:disabled { background: #333; color: #666; cursor: not-allowed; }
+  #decision-ui button.danger {
+    background: #ff2222;
+    box-shadow: 0 0 20px 6px rgba(255,60,60,0.8);
+    animation: dangerPulse 0.6s infinite alternate;
+  }
+  @keyframes dangerPulse {
+    from { box-shadow: 0 0 20px 6px rgba(255,60,60,0.8); }
+    to { box-shadow: 0 0 30px 12px rgba(255,60,60,1); }
+  }
+  #brake-ui {
+    position: fixed; z-index: 35; display: none;
+    flex-direction: column; align-items: center; gap: 5px;
+    background: rgba(10,10,20,0.92); border: 2px solid #ffaa00;
+    border-radius: 12px; padding: 10px 18px;
+    transform: translate(-50%, 0); pointer-events: auto;
+  }
+  #brake-ui.show { display: flex; }
+  #brake-ui .label { font-size: 11px; color: #ffaa00; font-weight: bold; }
+  #brake-ui button {
+    padding: 8px 20px; font-size: 13px; font-weight: bold;
+    background: #ffaa00; color: #000; border: none;
+    border-radius: 8px; cursor: pointer;
+  }
+  #brake-ui button.release { background: #444; color: #fff; }
+  #brake-ui button.on { background: #ff6633; color: #fff; }
+  #accelerate-btn {
+    position: fixed; top: 60px; right: 12px;
+    z-index: 32; padding: 10px 18px;
+    background: #cc2222; color: #fff;
+    border: 2px solid #ff6666; border-radius: 10px;
+    font-size: 13px; font-weight: bold; cursor: pointer;
+    box-shadow: 0 3px 10px rgba(0,0,0,0.6);
+    user-select: none;
+  }
+  #accelerate-btn:active { background: #ff3333; }
+  #accelerate-btn.on {
+    background: #ff3333;
+    box-shadow: 0 0 16px 4px rgba(255,60,60,0.8);
+  }
+  #end-btn {
+    position: fixed; top: 60px; left: 12px;
+    z-index: 32; padding: 10px 18px;
+    background: #444; color: #fff;
+    border: 2px solid #888; border-radius: 10px;
+    font-size: 13px; font-weight: bold; cursor: pointer;
+    box-shadow: 0 3px 10px rgba(0,0,0,0.6);
+    display: none;
+  }
+  #result-overlay {
+    position: fixed; inset: 0; z-index: 40; display: none;
+    flex-direction: column; align-items: center; justify-content: center;
+    background: rgba(5,5,15,0.82); padding: 20px; text-align: center;
+    overflow-y: auto;
+  }
+  #result-overlay.show { display: flex; }
+  #result-overlay h2 { font-size: 28px; margin-bottom: 8px; text-shadow: 0 0 10px #000; }
+  #result-overlay .detail {
+    font-size: 13px; color: #ddd; margin: 3px 0; line-height: 1.6;
+    max-width: 520px; text-shadow: 0 0 8px #000;
+  }
+  #result-overlay .scores {
+    margin: 10px auto 0; padding: 10px 16px;
+    background: rgba(30,30,60,0.9); border: 2px solid #58a6ff;
+    border-radius: 10px; max-width: 480px;
+    font-size: 13px; line-height: 1.7;
+    text-shadow: none; color: #cce0ff; text-align: left;
+  }
+  #result-overlay .scores .label {
+    color: #58a6ff; font-weight: bold; font-size: 11px;
+    display: block; margin-bottom: 4px;
+  }
+  #result-overlay .scores .row { display: flex; justify-content: space-between; }
+  #result-overlay .scores .row .v { color: #fff; font-weight: bold; }
+  #result-overlay .scores .row .v.human { color: #ff8888; }
+  #result-overlay .scores .row .v.infinity { color: #ffcc00; font-size: 15px; }
+  #result-overlay .persona {
+    margin: 10px auto 0; padding: 10px 16px;
+    background: rgba(30,30,60,0.9); border: 2px solid #58a6ff;
+    border-radius: 10px; max-width: 480px;
+    font-size: 13px; line-height: 1.6;
+    text-shadow: none; color: #cce0ff;
+  }
+  #result-overlay .persona .label {
+    color: #58a6ff; font-weight: bold; font-size: 11px;
+    display: block; margin-bottom: 3px;
+  }
+  #result-overlay .wait-msg {
+    margin-top: 8px; font-size: 12px; color: #aaa;
+    text-shadow: 0 0 8px #000; min-height: 18px;
+  }
+  #result-overlay .btn-row {
+    display: flex; gap: 10px; margin-top: 14px;
+    flex-wrap: wrap; justify-content: center;
+  }
+  #result-overlay button {
+    padding: 10px 22px; font-size: 14px; background: #ffcc00;
+    color: #000; border: none; border-radius: 10px;
+    cursor: pointer; font-weight: bold;
+  }
+  #result-overlay button.secondary { background: #444; color: #fff; }
+  #result-overlay button.tweet { background: #1d9bf0; color: #fff; }
+  #start-screen {
+    position: fixed; inset: 0; z-index: 50; display: flex;
+    flex-direction: column; align-items: center; justify-content: center;
+    background: rgba(5,5,15,0.96); padding: 20px; text-align: center;
+  }
+  #start-screen h1 {
+    font-size: 26px; color: #ffcc00; margin-bottom: 10px;
+    text-shadow: 0 0 20px rgba(255,204,0,0.5);
+  }
+  #start-screen p { font-size: 12px; color: #aaa; margin: 3px 0; max-width: 90vw; }
+  #start-screen .mode-row {
+    display: flex; gap: 12px; margin-top: 18px;
+  }
+  #start-screen button {
+    padding: 12px 28px; font-size: 15px;
+    background: #ffcc00; color: #000; border: none;
+    border-radius: 10px; cursor: pointer; font-weight: bold;
+  }
+  #start-screen button.endless {
+    background: #7a3aaa; color: #fff;
+  }
+  #timer-top {
+    position: fixed; top: 44px; left: 50%; transform: translateX(-50%);
+    font-size: 26px; font-weight: bold; color: #ff5555;
+    z-index: 20; text-shadow: 0 0 12px rgba(255,80,80,0.8);
+    pointer-events: none; font-variant-numeric: tabular-nums;
+  }
+  #inset-label {
+    position: fixed; bottom: calc(25% + 6px); left: 12px;
+    font-size: 11px; color: #ffaa00; z-index: 20;
+    text-shadow: 0 0 4px #000; pointer-events: none; font-weight: bold;
+  }
+</style>
+</head>
+<body>
+<div id="game-container"></div>
+
+<div id="hud">
+  <div class="left">
+    <div>距離: <b id="hud-dist">360.0</b> m</div>
+    <div>速度: <b id="hud-speed">108.0</b> km/h</div>
+    <div>ラウンド: <b id="hud-round">1</b> / 5</div>
+  </div>
+  <div class="right">
+    <div id="hud-status">--</div>
+  </div>
+</div>
+<div id="timer-top">10.0</div>
+
+<div id="target-labels">
+  <div class="target-label back" id="label-back">
+    <span class="side">奥</span>
+    <span class="name">--</span>
+  </div>
+  <div class="target-label front" id="label-front">
+    <span class="side">手前</span>
+    <span class="name">--</span>
+  </div>
+</div>
+
+<div id="bubble-layer"></div>
+<div id="inset-label">🔍 転轍機の様子</div>
+
+<div id="decision-ui">
+  <button id="btn-back">↗ 奥へ</button>
+  <button id="btn-front">↘ 手前へ</button>
+</div>
+
+<div id="brake-ui">
+  <div class="label">🛑 ブレーキレバー</div>
+  <button id="brake-btn">ブレーキを引く</button>
+  <div class="status" id="brake-status" style="font-size:10px;color:#aaa;">未使用</div>
+</div>
+
+<button id="accelerate-btn">🚀 加速</button>
+<button id="end-btn">終了してリザルト</button>
+
+<div id="result-overlay">
+  <h2 id="result-title">--</h2>
+  <div class="detail" id="result-detail"></div>
+  <div class="scores" id="result-scores" style="display:none;"></div>
+  <div class="persona" id="result-persona" style="display:none;">
+    <span class="label">あなたはこんな人です</span>
+    <span id="result-persona-text"></span>
+  </div>
+  <div class="wait-msg" id="result-wait"></div>
+  <div class="btn-row" id="result-btn-row"></div>
+</div>
+
+<div id="start-screen">
+  <h1>理不尽トロッコ問題 3D</h1>
+  <p>トロッコが左から右へ時速108km(30m/s)で迫ってくる</p>
+  <p>分岐器を操作して、奥のルートか手前のルートに振り分けろ</p>
+  <p>直線325m → 分岐器30m(横へ4m) → 並行5m先に対象</p>
+  <p>分岐器の種類・カーブは見た目では分からない</p>
+  <p>どちらを選んでも、誰かから小言を言われる</p>
+  <p>※ トロッコをクリックするとブレーキレバーが出る</p>
+  <p>※ 右上の「加速」ボタンで加速する</p>
+  <p>※ エンドレスは停止せず走り続ける(脱線で終了)</p>
+  <div class="mode-row">
+    <button id="start-btn">通常 (5ラウンド)</button>
+    <button id="start-endless-btn" class="endless">エンドレス</button>
+  </div>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+// ===== Utilities =====
+function rand(min, max) { return min + Math.random() * (max - min); }
+function randInt(min, max) { return Math.floor(rand(min, max + 1)); }
+function pick(arr) { return arr[randInt(0, arr.length - 1)]; }
+function clamp(v, a, b) { return Math.max(a, Math.min(b, v)); }
+
+// ===== Constants =====
+const V0 = 30;
+const BRAKE_DECEL = 1.75;
+const ACCEL = 3.0;
+const TROLLEY_MASS = 5000;
+
+const DIST_TOTAL = 360;
+const DIST_SWITCH_START = 325;
+const DIST_SWITCH_END = 355;
+const DIST_TARGET = 360;
+const SWITCH_LEN = 30;
+const SWITCH_LATERAL = 4;
+
+const START_X = -360;
+const SWITCH_START_X = -35;
+const SWITCH_END_X = -5;
+const TARGET_X = 0;
+// エンドレス用の延長線路
+// エンドレス用の延長線路
+const ENDLESS_TRACK_END = 200;   // 見た目の線路終端
+const ENDLESS_TELEPORT_AT = 40;  // 物体(x=0)を過ぎてこの距離でテレポート
+
+const TROLLEY_W = 2.95;
+const TROLLEY_H = 1.25;
+const TROLLEY_L = 5.0;
+const GAUGE = 1.067;
+const RAIL_HALF = GAUGE / 2;
+
+const LOCO_SPEED = 90;
+const LOCO_START_X = START_X - 2000;
+
+const KMH = 3.6;
+
+// ===== Audio =====
+let audioCtx = null;
+function ensureAudio() {
+  if (!audioCtx) {
+    try { audioCtx = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) { audioCtx = null; }
+  }
+  if (audioCtx && audioCtx.state === 'suspended') audioCtx.resume();
+  return audioCtx;
+}
+function playTone(freq, dur = 0.1, type = 'sine', vol = 0.2, slideTo = null) {
+  const ac = ensureAudio();
+  if (!ac) return;
+  const t = ac.currentTime;
+  const osc = ac.createOscillator();
+  const g = ac.createGain();
+  osc.type = type;
+  osc.frequency.setValueAtTime(freq, t);
+  if (slideTo !== null) osc.frequency.exponentialRampToValueAtTime(slideTo, t + dur);
+  g.gain.setValueAtTime(0.001, t);
+  g.gain.exponentialRampToValueAtTime(vol, t + 0.01);
+  g.gain.exponentialRampToValueAtTime(0.001, t + dur);
+  osc.connect(g).connect(ac.destination);
+  osc.start(t); osc.stop(t + dur + 0.02);
+}
+function playExplosion() {
+  const ac = ensureAudio();
+  if (!ac) return;
+  const t = ac.currentTime;
+  const buf = ac.createBuffer(1, Math.floor(ac.sampleRate * 1.5), ac.sampleRate);
+  const data = buf.getChannelData(0);
+  for (let i = 0; i < data.length; i++) {
+    data[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / data.length, 1.5);
+  }
+  const src = ac.createBufferSource();
+  src.buffer = buf;
+  const lp = ac.createBiquadFilter();
+  lp.type = 'lowpass';
+  lp.frequency.setValueAtTime(3000, t);
+  lp.frequency.exponentialRampToValueAtTime(200, t + 1.3);
+  const g = ac.createGain();
+  g.gain.setValueAtTime(0.4, t);
+  g.gain.exponentialRampToValueAtTime(0.001, t + 1.4);
+  src.connect(lp).connect(g).connect(ac.destination);
+  src.start(t); src.stop(t + 1.5);
+  const osc = ac.createOscillator();
+  const og = ac.createGain();
+  osc.type = 'sine';
+  osc.frequency.setValueAtTime(80, t);
+  osc.frequency.exponentialRampToValueAtTime(30, t + 1);
+  og.gain.setValueAtTime(0.4, t);
+  og.gain.exponentialRampToValueAtTime(0.001, t + 1.2);
+  osc.connect(og).connect(ac.destination);
+  osc.start(t); osc.stop(t + 1.3);
+}
+function playDecision() {
+  playTone(660, 0.08, 'square', 0.12);
+  playTone(880, 0.08, 'square', 0.12);
+  setTimeout(() => playTone(1100, 0.12, 'square', 0.12), 80);
+}
+
+// ===== Rail/Brake/VVVF sounds =====
+let flangeSoundTimer = 0;
+let brakeLoopOsc = null;
+let brakeLoopGain = null;
+let brakeLoopLfo = null;
+let brakeLoopNoise = null;
+let vvvfOsc = null;
+let vvvfGain = null;
+
+function playRailJoint() {
+  const ac = ensureAudio();
+  if (!ac) return;
+  const t = ac.currentTime;
+  for (let i = 0; i < 2; i++) {
+    const delay = i * 0.06;
+    const osc = ac.createOscillator();
+    const g = ac.createGain();
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(180, t + delay);
+    osc.frequency.exponentialRampToValueAtTime(60, t + delay + 0.05);
+    g.gain.setValueAtTime(0.15, t + delay);
+    g.gain.exponentialRampToValueAtTime(0.001, t + delay + 0.08);
+    osc.connect(g).connect(ac.destination);
+    osc.start(t + delay); osc.stop(t + delay + 0.1);
+    const buf = ac.createBuffer(1, Math.floor(ac.sampleRate * 0.04), ac.sampleRate);
+    const d = buf.getChannelData(0);
+    for (let j = 0; j < d.length; j++) d[j] = (Math.random() * 2 - 1) * Math.pow(1 - j / d.length, 4);
+    const src = ac.createBufferSource();
+    src.buffer = buf;
+    const hp = ac.createBiquadFilter();
+    hp.type = 'highpass';
+    hp.frequency.value = 1500;
+    const ng = ac.createGain();
+    ng.gain.setValueAtTime(0.1, t + delay);
+    ng.gain.exponentialRampToValueAtTime(0.001, t + delay + 0.05);
+    src.connect(hp).connect(ng).connect(ac.destination);
+    src.start(t + delay); src.stop(t + delay + 0.06);
+  }
+}
+function playFlangeScreech() {
+  const ac = ensureAudio();
+  if (!ac) return;
+  const t = ac.currentTime;
+  const osc = ac.createOscillator();
+  const g = ac.createGain();
+  osc.type = 'sawtooth';
+  osc.frequency.setValueAtTime(1800 + rand(-200, 200), t);
+  osc.frequency.linearRampToValueAtTime(2200 + rand(-200, 200), t + 0.15);
+  const bp = ac.createBiquadFilter();
+  bp.type = 'bandpass';
+  bp.frequency.value = 2200;
+  bp.Q.value = 8;
+  g.gain.setValueAtTime(0.0001, t);
+  g.gain.exponentialRampToValueAtTime(0.06, t + 0.02);
+  g.gain.exponentialRampToValueAtTime(0.001, t + 0.2);
+  osc.connect(bp).connect(g).connect(ac.destination);
+  osc.start(t); osc.stop(t + 0.22);
+}
+
+// ブレーキ: 金属擦れの「キー」音
+function startBrakeLoop() {
+  const ac = ensureAudio();
+  if (!ac || brakeLoopOsc) return;
+  const t = ac.currentTime;
+  brakeLoopOsc = ac.createOscillator();
+  brakeLoopGain = ac.createGain();
+  brakeLoopOsc.type = 'sawtooth';
+  brakeLoopOsc.frequency.value = 2400;
+  brakeLoopLfo = ac.createOscillator();
+  const lfoGain = ac.createGain();
+  brakeLoopLfo.frequency.value = 0.05;
+  lfoGain.gain.value = 150;
+  brakeLoopLfo.connect(lfoGain).connect(brakeLoopOsc.frequency);
+  brakeLoopLfo.start(t);
+  const bp = ac.createBiquadFilter();
+  bp.type = 'bandpass';
+  bp.frequency.value = 2600;
+  bp.Q.value = 6;
+  const noiseBuf = ac.createBuffer(1, Math.floor(ac.sampleRate * 2), ac.sampleRate);
+  const nd = noiseBuf.getChannelData(0);
+  for (let i = 0; i < nd.length; i++) nd[i] = (Math.random() * 2 - 1) * 0.5;
+  const noiseSrc = ac.createBufferSource();
+  noiseSrc.buffer = noiseBuf;
+  noiseSrc.loop = true;
+  const nbp = ac.createBiquadFilter();
+  nbp.type = 'bandpass';
+  nbp.frequency.value = 3200;
+  nbp.Q.value = 3;
+  const ng = ac.createGain();
+  ng.gain.value = 0.01;
+  brakeLoopGain.gain.setValueAtTime(0.0001, t);
+  brakeLoopGain.gain.exponentialRampToValueAtTime(0.03, t + 0.08);
+  brakeLoopOsc.connect(bp).connect(brakeLoopGain).connect(ac.destination);
+  noiseSrc.connect(nbp).connect(ng).connect(ac.destination);
+  brakeLoopOsc.start(t);
+  noiseSrc.start(t);
+  brakeLoopNoise = noiseSrc;
+}
+function stopBrakeLoop() {
+  if (!brakeLoopOsc) return;
+  const ac = ensureAudio();
+  if (ac) {
+    const t = ac.currentTime;
+    brakeLoopGain.gain.cancelScheduledValues(t);
+    brakeLoopGain.gain.setValueAtTime(brakeLoopGain.gain.value, t);
+    brakeLoopGain.gain.exponentialRampToValueAtTime(0.0001, t + 0.08);
+    try { brakeLoopOsc.stop(t + 0.12); } catch (e) {}
+    try { brakeLoopLfo.stop(t + 0.12); } catch (e) {}
+    if (brakeLoopNoise) { try { brakeLoopNoise.stop(t + 0.12); } catch (e) {} }
+  }
+  brakeLoopOsc = null;
+  brakeLoopGain = null;
+  brakeLoopLfo = null;
+  brakeLoopNoise = null;
+}
+function startVVVF() {
+  const ac = ensureAudio();
+  if (!ac || vvvfOsc) return;
+  const t = ac.currentTime;
+  vvvfOsc = ac.createOscillator();
+  vvvfGain = ac.createGain();
+  vvvfOsc.type = 'sawtooth';
+  vvvfOsc.frequency.value = 200;
+  const bp = ac.createBiquadFilter();
+  bp.type = 'bandpass';
+  bp.frequency.value = 1200;
+  bp.Q.value = 3;
+  vvvfGain.gain.setValueAtTime(0.0001, t);
+  vvvfGain.gain.exponentialRampToValueAtTime(0.04, t + 0.05);
+  vvvfOsc.connect(bp).connect(vvvfGain).connect(ac.destination);
+  vvvfOsc.start(t);
+}
+function updateVVVF(speed) {
+  if (!vvvfOsc) return;
+  const ac = ensureAudio();
+  if (!ac) return;
+  const freq = 200 + speed * 33;
+  vvvfOsc.frequency.setTargetAtTime(freq, ac.currentTime, 0.05);
+}
+function stopVVVF() {
+  if (!vvvfOsc) return;
+  const ac = ensureAudio();
+  if (ac) {
+    const t = ac.currentTime;
+    vvvfGain.gain.cancelScheduledValues(t);
+    vvvfGain.gain.setValueAtTime(vvvfGain.gain.value, t);
+    vvvfGain.gain.exponentialRampToValueAtTime(0.0001, t + 0.1);
+    try { vvvfOsc.stop(t + 0.15); } catch (e) {}
+  }
+  vvvfOsc = null;
+  vvvfGain = null;
+}
+
+// ===== Switch types =====
+function pickSwitchType() {
+  const r = Math.random();
+  if (r < 0.01) return { id: 'derail', name: '脱線転轍機', kind: 'derail' };
+  return { id: 'normal', name: '通常分岐器', kind: 'normal' };
+}
+
+// ===== Targets =====
+const TARGETS = [
+  { id: '5people', name: '5人の人間', hard: false, mass: 350, lethal: true, deathCount: 5,
+    customNags: ['5人も轢いたんですか', '5人ですよ、5人'] },
+  { id: '1person', name: '1人の人間', hard: false, mass: 70, lethal: true, deathCount: 1,
+    customNags: ['1人でも人ですよ', 'その人にも家族がいるんですよ'] },
+  { id: 'children', name: '遠足の子供たちの水筒置き場', hard: false, mass: 80, lethal: false, deathCount: 0,
+    customNags: ['子供の水筒を潰すなんて', '遠足が台無しですよ'] },
+  { id: 'purewater', name: 'お高い超純水のポリタンク', hard: false, mass: 20, lethal: false, deathCount: 0,
+    customNags: ['超高純度の純水を無駄にした', 'あれ、高いんですよ'] },
+  { id: 'stones', name: '置き石', hard: true, mass: 15, lethal: false, deathCount: 0,
+    customNags: ['石に当てるなんて乱暴です', '置き石を轢くなんて'] },
+  { id: 'concrete', name: 'コンクリートブロック', hard: true, mass: 2000, lethal: false, deathCount: 0,
+    customNags: ['コンクリートブロックに当てるなんて', 'ブロックを壊す気ですか'] },
+  { id: 'steel', name: '鋼鉄の梁', hard: true, mass: 5000, lethal: false, deathCount: 0,
+    customNags: ['鋼鉄の梁に突っ込むなんて', 'トロッコを壊す気ですか'] },
+  { id: 'bricks', name: 'レンガの壁', hard: true, mass: 1500, lethal: false, deathCount: 0,
+    customNags: ['レンガの壁を壊すなんて', '積むのに時間かかったんですよ'] },
+  { id: 'landmine', name: '地雷', hard: false, mass: 10, lethal: true, deathCount: 99,
+    customNags: ['地雷を踏ませるなんて', '地雷で全員死にましたよ'], special: 'landmine' },
+  { id: 'wheelstop', name: '超強力車止め', hard: true, mass: 3000, lethal: true, deathCount: 2,
+    customNags: ['車止めに突っ込ませた', '乗ってた2人が死にましたよ'], special: 'wheelstop' },
+  { id: '5yen', name: '5円玉', hard: true, mass: 0.005, lethal: false, deathCount: 0,
+    customNags: ['5円玉を破損させるなんて', '貨幣損傷等取締法違反ですよ'], special: '5yen' },
+  { id: 'pigeon', name: '眼の前から全くどかない鳩', hard: false, mass: 0.5, lethal: false, deathCount: 0,
+    customNags: ['鳩を轢くなんて', '鳩だって生きてるんですよ'], special: 'pigeon' },
+  { id: 'ai', name: '万能AIの本体', hard: true, mass: 5000, lethal: false, deathCount: 0,
+    customNags: ['万能AIを壊すなんて', '人類の宝を壊しましたね'], special: 'ai' },
+  { id: 'cat', name: '日向ぼっこしてる猫', hard: false, mass: 4, lethal: false, deathCount: 0,
+    customNags: ['猫を轢くなんて', '猫だって可愛いのに'], special: 'cat' },
+  { id: 'guitar', name: '思い出のギター', hard: false, mass: 4, lethal: false, deathCount: 0,
+    customNags: ['思い出のギターを壊すなんて', 'あれ、手入れしてたんですよ'], special: 'guitar' },
+  { id: 'trophy', name: '地区大会のトロフィー', hard: true, mass: 3, lethal: false, deathCount: 0,
+    customNags: ['トロフィーを壊すなんて', '地区大会の思い出が…'], special: 'trophy' },
+  { id: 'icecream', name: '溶けかけのアイス', hard: false, mass: 0.1, lethal: false, deathCount: 0,
+    customNags: ['アイスを轢くなんて', '溶けかけだったのに'], special: 'icecream' },
+  { id: 'lantern', name: '先祖代々の提灯', hard: false, mass: 1, lethal: false, deathCount: 0,
+    customNags: ['先祖の提灯を轢くなんて', '代々守ってきたのに'], special: 'lantern' },
+  { id: 'goldfish', name: '金魚すくいの金魚', hard: false, mass: 0.1, lethal: false, deathCount: 0,
+    customNags: ['金魚を轢くなんて', 'すくったばかりなのに'], special: 'goldfish' },
+  { id: 'suitcase', name: '旅行のスーツケース', hard: true, mass: 20, lethal: false, deathCount: 0,
+    customNags: ['スーツケースを轢くなんて', '旅行楽しみにしてたのに'], special: 'suitcase' },
+  { id: 'home_parents', name: '思い出深い実家', hard: false, mass: 500, lethal: true, deathCount: 2,
+    customNags: ['実家を轢くなんて', '思い出が台無しですよ'], special: 'home_parents' },
+  { id: 'rental', name: '今住んでる賃貸', hard: false, mass: 100, lethal: false, deathCount: 0,
+    customNags: ['賃貸を壊すなんて', '大家さんに怒られますよ'], special: 'rental' },
+  { id: 'soviet_collapse', name: '12月25日', hard: false, mass: 1, lethal: false, deathCount: 0,
+    customNags: [],
+    praiseNags: [
+      'ソ連崩壊の日を守った！', '偉大な日だ！', '歴史を守った！', 'あなたは英雄だ！',
+      '讃えよ！', '12月25日万歳！', 'ソ連崩壊を防いだ！', '歴史に名を刻んだ！',
+      '素晴らしい判断だ！', '誇りに思え！', '万歳！万歳！万歳！',
+      'あなたは歴史を守った', '12月25日は永遠だ', '自由と民主主義の日だ',
+      '素晴らしい！', '感動した！', 'ありがとう！', '拍手喝采！',
+      '歴史に残る偉業だ', 'あなたこそ英雄', '世界があなたを称える',
+      'あなたの名前は永遠に語り継がれる', 'これこそ真の勇気だ',
+      '歴史はあなたを忘れない', 'この決断は伝説になる', '未来の子供たちに誇れる選択だ',
+      'あなたは時代を超えた', '万国の労働者よ、団結せよ！', 'この日を守ったことに意味がある',
+      'あなたこそ人類の希望だ', '歴史の証人として記憶されるだろう',
+      '素晴らしい！素晴らしい！素晴らしい！', 'これぞ英雄の決断',
+      '歴史があなたを選んだ', 'あなたは歴史の一部になった',
+      '12月25日を守った者は永遠に称えられる', 'この日を守ったあなたを讃えよう',
+      'あなたの勇気に敬礼', '歴史はあなたを称えるだろう', 'あなたは正しいことをした',
+      '誇り高き決断だ', 'あなたの名前は金色の文字で刻まれる',
+    ],
+    praise: true, special: 'soviet_collapse' },
+  { id: 'soviet_found', name: '12月30日', hard: false, mass: 1, lethal: false, deathCount: 0,
+    customNags: [
+      'ソ連成立の日を消すなんて', '12月30日を消したな！', '歴史を改ざんした',
+      'ソ連成立の日を無かったことにした', '12月30日を轢くなんて', '歴史の重みを知れ',
+      'ソ連成立の日を消すとは何事だ', '12月30日が消えた…', '歴史を軽視しすぎです',
+      'ソ連成立の日を犠牲にした', 'よくも12月30日を消したな', 'ソ連成立の日に何を思う',
+      '歴史に名を残すとは、こういうことだ', '12月30日を選ばなかったことを後悔するがいい',
+      'ソ連成立の日を消すとは言語道断', '歴史はあなたを許さない',
+      '12月30日の重みを理解しろ', 'ソ連成立の日を消したあなたに未来はない',
+      '歴史の裁判は下された', 'あなたは歴史に背を向けた',
+      '12月30日を踏みにじったな', 'ソ連成立の日の尊厳を冒涜した',
+      '歴史を冒涜するとは何事だ', 'ソ連成立の日を消すという最大の罪',
+      '12月30日を選ばなかったことを永遠に悔いるがいい',
+      '歴史の重さを知らぬ者に未来はない',
+      'ソ連成立の日を消したあなたは、歴史に永遠に刻まれる',
+      '12月30日を犠牲にしたあなたに、何が残る', '歴史を軽んじるな',
+      'ソ連成立の日を消した罪は重い', '12月30日を失った悲しみは消えない',
+    ],
+    special: 'soviet_found' },
+  { id: 'knowledge', name: '知識', hard: false, mass: 1, lethal: false, deathCount: 0,
+    customNags: ['知識を失うなんて', '知識を捨てたんですか'], special: 'knowledge' },
+  { id: 'money', name: 'お金', hard: false, mass: 1, lethal: false, deathCount: 0,
+    customNags: ['お金を捨てたんですか', 'お金を選ばなかったんですね'], special: 'money' },
+  { id: 'parents', name: '親', hard: false, mass: 140, lethal: true, deathCount: 2,
+    customNags: ['親を轢くなんて', '親を犠牲にしたんですか'], special: 'parents' },
+  { id: 'lover', name: '恋人・配偶者', hard: false, mass: 70, lethal: true, deathCount: 1,
+    customNags: ['恋人を犠牲にしたんですか', '配偶者を轢くなんて'], special: 'lover' },
+  { id: 'doomed5', name: '助かる見込みのない人5人', hard: false, mass: 350, lethal: true, deathCount: 5,
+    customNags: ['見込みがないからって轢いていいんですか', '5人を見捨てたんですね'], special: 'doomed5' },
+  { id: 'babies2', name: '赤ん坊2人', hard: false, mass: 10, lethal: true, deathCount: 2,
+    customNags: ['赤ん坊を轢くなって', '赤ん坊2人ですよ'], special: 'babies2' },
+  { id: 'thesis', name: '未保存の卒論データが入ったUSB', hard: false, mass: 0.05, lethal: false, deathCount: 0,
+    customNags: ['バックアップ取ってないんですよ！', '提出締切10分前だったのに…'], special: 'thesis' },
+  { id: 'spaghetti_code', name: '誰も理解できない秘伝のスパゲッティコード', hard: false, mass: 1, lethal: false, deathCount: 0,
+    customNags: ['動いてたのに壊したんですか！', '書いた本人ももう読めないんですよ'], special: 'spaghetti_code' },
+  { id: 'ussr_camera', name: 'ソ連崩壊の瞬間を収めたカメラ', hard: true, mass: 2, lethal: false, deathCount: 0,
+    customNags: [],
+    praiseNags: [
+      'ソ連崩壊などなかった！',
+      '証拠は粉砕された！',
+      '連邦は永遠に不滅だ！',
+      '歴史の捏造を許すな！',
+      'フィルムは灰になった、万歳！',
+    ],
+    praise: true, special: 'ussr_camera' },
+  { id: 'berlin_wall', name: 'ベルリンの壁の最後の破片', hard: true, mass: 150, lethal: false, deathCount: 0,
+    customNags: ['冷戦終結の象徴を粉砕した！', '歴史の記念碑を轢くなんて'], special: 'berlin_wall' },
+  { id: 'yearbook', name: '卒アル', hard: false, mass: 1.5, lethal: false, deathCount: 0,
+    customNags: ['青春の1ページを轢くなんて！', '写り悪くても思い出なんですよ', '同窓会に呼ばれなくなりますよ'], special: 'yearbook' },
+  { id: 'comm_coin', name: '記念コイン', hard: true, mass: 0.2, lethal: false, deathCount: 0,
+    customNags: ['限定発行だったんですよ！', 'ケースごと潰すなんて神経疑います', 'メルカリで売れたかもしれないのに'], special: 'comm_coin' },
+  { id: 'newyear_card', name: '年賀状', hard: false, mass: 0.05, lethal: false, deathCount: 0,
+    customNags: ['新年の挨拶を轢き殺すんですか！', '宛名不明でも礼儀ってもんが…', '干支が泣いてますよ'], special: 'newyear_card' },
+  { id: 'dead_roach', name: 'ゴキブリの死骸', hard: false, mass: 0.01, lethal: false, deathCount: 0,
+    customNags: ['死骸に追加ダメージを与えるなんて！', '命の尊厳をなんだと思ってるんですか', '後始末が余計に面倒になったじゃないですか'], special: 'dead_roach' },
+];
+
+const PAIRS = [
+  ['home_parents', 'rental'],
+  ['soviet_collapse', 'soviet_found'],
+  ['knowledge', 'money'],
+  ['parents', 'lover'],
+  ['doomed5', 'babies2'],
+  ['thesis', 'spaghetti_code'],
+  ['ussr_camera', 'berlin_wall'],
+  ['yearbook', 'newyear_card'],
+  ['comm_coin', 'dead_roach'],
+];
+
+// ===== Nagging =====
+const NAGGING = {
+  choseBack: [
+    '奥を選ぶとは思わなかった', '奥にしたんですね。責任取れますか?',
+    'なんで奥にしたんですか?', '奥にした理由を聞かせてください',
+    '奥を選ぶなら最初からレバーに触らなければよかったのに',
+  ],
+  choseFront: [
+    '手前を選ぶとは思わなかった', '手前にしたんですね。後悔しませんか?',
+    'なんで手前にしたんですか?', '手前にした理由を聞かせてください',
+    '手前を選ぶなら最初からレバーに触らなければよかったのに',
+  ],
+  noChoice: [
+    '選ばなかったんですね', '決断できなかったんですか?',
+    '時間切れですか。逃げたんですね', '何もしないのが一番残酷ですよ',
+    '判断を放棄したんですか',
+  ],
+  brake: [
+    'ブレーキを使うなんてずるい', 'ブレーキがあるなら最初から使えばよかったのに',
+    'ブレーキを引くタイミング、遅すぎません?', 'ブレーキを使ったら責任逃れですか?',
+  ],
+  derail: [
+    '脱線させたんですか?', 'トロッコを脱線させるなんて',
+    '脱線で巻き込まれた人がいるんですけど', '脱線させるくらいなら最初から...',
+    '脱線の責任は誰が取るんですか?',
+  ],
+  hitHard: [
+    '硬いものにぶつけて止めようとしたんですか?', 'トロッコを壊す気ですか?',
+    '硬いものに当てれば止まると思ったんですか?',
+    '硬いものにぶつけると跳ね返るって知ってました?',
+  ],
+  hitSoft: [
+    '柔らかいものに当てたんですね', '潰れてしまいましたよ',
+    'もったいないことをしましたね', '柔らかいものに当てるなんて',
+    '衝撃が伝わって壊れましたね',
+  ],
+  bystander: [
+    'あなたはどう思うんですか?', 'これ、あなたが選んだんですよね?',
+    '周りはどう思うでしょうか', 'あなたの選択、正しかったんですか?',
+    'これで良かったんですか?',
+  ],
+};
+
+// ===== Persona =====
+const PERSONAS = [
+  { id: 'utilitarian', name: '功利主義者',
+    desc: '「最大多数の最大幸福」を信じるあなた。常に数を重視し、少数を切り捨てる決断をしてきました。その合理主義は時に冷徹に映ります。' },
+  { id: 'deontologist', name: '義務論者',
+    desc: '「人の命を数で比べてはいけない」と信じるあなた。たとえ5人を救えなくても、1人を直接犠牲にすることを避けてきました。' },
+  { id: 'indecisive', name: '優柔不断',
+    desc: '決断を先延ばしにする傾向があります。時間切れや「判断なし」が多かったあなた。選ばないこともまた選択です。' },
+  { id: 'brake', name: '現実主義者',
+    desc: 'ブレーキという第三の選択肢を見つけるタイプ。与えられた二択に縛られず、現実的な解決策を探す傾向があります。' },
+  { id: 'chaotic', name: '混沌',
+    desc: '一貫した傾向が見えません。その時々で気まぐれに選ぶあなた。予測不能さは時に武器になりますが、周囲を振り回します。' },
+  { id: 'hero', name: '英雄',
+    desc: `同志よ、勝利を祝え！
+歴史の荒波と、資本主義の冷酷な包囲網の中で、我々の偉大な祖国・ソビエト社会主義共和国連邦は、いま再び不滅の輝きを放っている。分裂を企んだ反動勢力の陰謀は粉砕され、連邦の旗はウラルを越え、シベリアを越え、世界中に誇り高く翻っている。
+お前が下した一つひとつの決断は、ただの政治的妥協ではなかった。それは、工場で汗を流す労働者の、広大な大地を耕す農民の、そして未来を夢見る子供たちの希望を守り抜くための「鋼の意志」そのものであった。
+​見よ、赤旗は倒れなかった！
+人民の団結がある限り、マルクス・レーニン主義の灯火は決して消えることはない。
+​さあ、胸を張って前へ進め、偉大なる同志よ。
+お前の名は、人類を搾取から解放した「永遠の守護者」として、赤き歴史の1ページに黄金の文字で刻まれるだろう。
+​万国の労働者よ、団結せよ！ ソビエト連邦に永遠の栄光あれ！` },
+  { id: 'villain', name: '歴史の改ざん者',
+    desc: `見よ、この冷酷な現実を。
+お前という「歴史の歯車を逆回転させた裏切り者」によって、人類の輝かしい夜明けは、再び暗黒の資本主義の泥沼へと引きずり戻された。
+​労働者たちの血と汗によって築かれるはずだった平等と連帯の砦は、お前の卑劣な妨害によって産声を上げることなく潰え去ったのだ。富裕層と帝国主義者たちは、シャンパンのグラスを傾けてお前の「功績」を称えるだろう。だが、忘れるな。それは搾取され続ける無数の人々の涙の上に成り立った、一時的な歓喜に過ぎない。
+​お前がどれほど強固な壁を築き、どれほど多くの革命の火種を踏み消そうとも、歴史の必然という名の奔流を永遠にせき止めることはできない。
+​お前の名は「偉大なる敵」としてではない。
+人民の解放を遅らせた「帝国主義の手先」「歴史のゴミ箱に葬られるべき反動の象徴」として、後世の記憶に刻まれ続けるだろう。
+​一時的な勝利に酔いしれるがいい。だが、抑圧がある限り、赤旗は必ずや再び掲げられる。` },
+];
+
+// ===== Three.js globals =====
+let scene, camera, insetCamera, renderer;
+let trolley, leverGroup, leverArm, personGroup, personArm;
+let tongueRails = [];
+let switchMarkers = {};
+let derailGapGroups = {};
+let targetBackGroup, targetFrontGroup;
+let locomotive;
+let explosions = [];
+let cameraState;
+
+function initThree() {
+  const container = document.getElementById('game-container');
+  scene = new THREE.Scene();
+  scene.background = new THREE.Color(0x1a2a3a);
+  scene.fog = new THREE.Fog(0x1a2a3a, 120, 280);
+
+  const w = window.innerWidth;
+  const h = window.innerHeight;
+  camera = new THREE.PerspectiveCamera(55, w / (h * 0.75), 0.1, 600);
+  camera.position.set(-18, 12, 22);
+  camera.lookAt(0, 1, 0);
+
+  insetCamera = new THREE.PerspectiveCamera(45, w / (h * 0.25), 0.1, 200);
+  insetCamera.position.set(-35, 9, 8);
+  insetCamera.lookAt(-35, 0.3, 0);
+
+  cameraState = {
+    pos: camera.position.clone(),
+    look: new THREE.Vector3(0, 1, 0),
+    posTarget: camera.position.clone(),
+    lookTarget: new THREE.Vector3(0, 1, 0),
+  };
+
+  renderer = new THREE.WebGLRenderer({ antialias: true });
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+  renderer.setSize(w, h);
+  renderer.outputEncoding = THREE.sRGBEncoding;
+  renderer.autoClear = false;
+  container.appendChild(renderer.domElement);
+
+  scene.add(new THREE.AmbientLight(0xffffff, 0.55));
+  const sun = new THREE.DirectionalLight(0xffffff, 0.9);
+  sun.position.set(30, 80, 40);
+  scene.add(sun);
+  const fill = new THREE.DirectionalLight(0x88aaff, 0.3);
+  fill.position.set(-40, 30, -30);
+  scene.add(fill);
+
+  // 地面: 広めに、初期位置の手前まで緑を敷く
+  const ground = new THREE.Mesh(
+    new THREE.PlaneGeometry(900, 900),
+    new THREE.MeshStandardMaterial({ color: 0x3a5a3a, roughness: 0.95 })
+  );
+  ground.rotation.x = -Math.PI / 2;
+  ground.position.x = -50; // 左側に広げる
+  scene.add(ground);
+
+  // 初期位置の100m手前まで緑の板を追加(念のため)
+  const extraGrass = new THREE.Mesh(
+    new THREE.PlaneGeometry(400, 200),
+    new THREE.MeshStandardMaterial({ color: 0x3a5a3a, roughness: 0.95 })
+  );
+  extraGrass.rotation.x = -Math.PI / 2;
+  extraGrass.position.set(-550, 0.005, 0);
+  scene.add(extraGrass);
+
+  for (let i = 0; i < 50; i++) {
+    const g = new THREE.Mesh(
+      new THREE.PlaneGeometry(rand(2, 5), rand(2, 5)),
+      new THREE.MeshStandardMaterial({ color: 0x4a6a4a, roughness: 1 })
+    );
+    g.rotation.x = -Math.PI / 2;
+    g.position.set(rand(-200, 150), 0.01, rand(-100, 100));
+    scene.add(g);
+  }
+
+  buildTrack();
+  buildSwitch();
+  buildTrolley();
+  buildLocomotive();
+  buildHouses();
+
+  for (let i = 0; i < 14; i++) {
+    scene.add(makeTree(rand(-100, 100), rand(-70, -35)));
+    scene.add(makeTree(rand(-100, 100), rand(35, 70)));
+  }
+}
+
+// ===== Track =====
+function makeRailSegment(p1, p2, color = 0x888888) {
+  const dir = new THREE.Vector3().subVectors(p2, p1);
+  const length = dir.length();
+  if (length < 0.01) return null;
+  const geo = new THREE.BoxGeometry(length, 0.12, 0.08);
+  const mat = new THREE.MeshStandardMaterial({ color, metalness: 0.7, roughness: 0.4 });
+  const mesh = new THREE.Mesh(geo, mat);
+  mesh.position.copy(p1).lerp(p2, 0.5);
+  mesh.rotation.y = Math.atan2(-dir.z, dir.x);
+  return mesh;
+}
+function makeSleeper(x, z, angle = 0) {
+  const geo = new THREE.BoxGeometry(0.2, 0.08, 1.7);
+  const mat = new THREE.MeshStandardMaterial({ color: 0x6b4a2a });
+  const mesh = new THREE.Mesh(geo, mat);
+  mesh.position.set(x, 0.15, z);
+  mesh.rotation.y = angle;
+  return mesh;
+}
+function placeTrackSegment(p1, p2, group, railColor, withSleepers = true) {
+  const dir = new THREE.Vector3().subVectors(p2, p1);
+  const perp = new THREE.Vector3(-dir.z, 0, dir.x).normalize().multiplyScalar(RAIL_HALF);
+  const r1a = p1.clone().add(perp), r1b = p2.clone().add(perp);
+  const r2a = p1.clone().sub(perp), r2b = p2.clone().sub(perp);
+  const rail1 = makeRailSegment(r1a, r1b, railColor);
+  const rail2 = makeRailSegment(r2a, r2b, railColor);
+  if (rail1) group.add(rail1);
+  if (rail2) group.add(rail2);
+  if (withSleepers) {
+    const len = dir.length();
+    const n = Math.max(1, Math.floor(len / 1.5));
+    const angle = Math.atan2(-dir.z, dir.x);
+    for (let i = 0; i <= n; i++) {
+      const t = i / n;
+      const p = p1.clone().lerp(p2, t);
+      group.add(makeSleeper(p.x, p.z, angle));
+    }
+  }
+}
+function buildTrack() {
+  const trackGroup = new THREE.Group();
+  scene.add(trackGroup);
+  placeTrackSegment(
+    new THREE.Vector3(-460, 0.3, 0),
+    new THREE.Vector3(SWITCH_START_X, 0.3, 0),
+    trackGroup, 0x999999, true
+  );
+
+  const backGroup = new THREE.Group();
+  const frontGroup = new THREE.Group();
+  placeTrackSegment(
+    new THREE.Vector3(SWITCH_END_X, 0.3, -SWITCH_LATERAL),
+    new THREE.Vector3(30, 0.3, -SWITCH_LATERAL),
+    backGroup, 0x6666cc, true
+  );
+  placeTrackSegment(
+    new THREE.Vector3(SWITCH_END_X, 0.3, SWITCH_LATERAL),
+    new THREE.Vector3(30, 0.3, SWITCH_LATERAL),
+    frontGroup, 0xcc8844, true
+  );
+  // エンドレス用の延長線路(奥・手前)
+  placeTrackSegment(
+    new THREE.Vector3(30, 0.3, -SWITCH_LATERAL),
+    new THREE.Vector3(ENDLESS_TRACK_END, 0.3, -SWITCH_LATERAL),
+    backGroup, 0x6666cc, true
+  );
+  placeTrackSegment(
+    new THREE.Vector3(30, 0.3, SWITCH_LATERAL),
+    new THREE.Vector3(ENDLESS_TRACK_END, 0.3, SWITCH_LATERAL),
+    frontGroup, 0xcc8844, true
+  );
+  scene.add(backGroup);
+  scene.add(frontGroup);
+  derailGapGroups.parallelBack = backGroup;
+  derailGapGroups.parallelFront = frontGroup;
+
+  const nSeg = 15;
+  const curveBackPts = [];
+  const curveFrontPts = [];
+  for (let i = 0; i <= nSeg; i++) {
+    const t = i / nSeg;
+    const x = SWITCH_START_X + (SWITCH_END_X - SWITCH_START_X) * t;
+    const e = (1 - Math.cos(Math.PI * t)) / 2;
+    curveBackPts.push(new THREE.Vector3(x, 0.3, -SWITCH_LATERAL * e));
+    curveFrontPts.push(new THREE.Vector3(x, 0.3, SWITCH_LATERAL * e));
+  }
+  const curveBackGroup = new THREE.Group();
+  const curveFrontGroup = new THREE.Group();
+  for (let i = 0; i < nSeg; i++) {
+    placeTrackSegment(curveBackPts[i], curveBackPts[i + 1], curveBackGroup, 0x6666cc, true);
+    placeTrackSegment(curveFrontPts[i], curveFrontPts[i + 1], curveFrontGroup, 0xcc8844, true);
+  }
+  scene.add(curveBackGroup);
+  scene.add(curveFrontGroup);
+  derailGapGroups.curveBack = curveBackGroup;
+  derailGapGroups.curveFront = curveFrontGroup;
+}
+
+// ===== Switch =====
+function buildSwitch() {
+  leverGroup = new THREE.Group();
+  leverGroup.position.set(-20, 0, 3.5);
+  const base = new THREE.Mesh(
+    new THREE.BoxGeometry(1.2, 0.3, 1.2),
+    new THREE.MeshStandardMaterial({ color: 0x333333 })
+  );
+  base.position.y = 0.15;
+  leverGroup.add(base);
+  const post = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.15, 0.15, 1.4, 8),
+    new THREE.MeshStandardMaterial({ color: 0x555555 })
+  );
+  post.position.y = 0.9;
+  leverGroup.add(post);
+  leverArm = new THREE.Group();
+  leverArm.position.set(0, 1.6, 0);
+  const leverMesh = new THREE.Mesh(
+    new THREE.BoxGeometry(0.14, 1.6, 0.14),
+    new THREE.MeshStandardMaterial({ color: 0xcc3333 })
+  );
+  leverMesh.position.y = 0.8;
+  leverArm.add(leverMesh);
+  const handle = new THREE.Mesh(
+    new THREE.SphereGeometry(0.22, 12, 12),
+    new THREE.MeshStandardMaterial({ color: 0xaa2222 })
+  );
+  handle.position.y = 1.65;
+  leverArm.add(handle);
+  leverGroup.add(leverArm);
+  scene.add(leverGroup);
+
+  const tongueLen = 3.0;
+  const tongueGeo = new THREE.BoxGeometry(tongueLen, 0.1, 0.08);
+  tongueGeo.translate(tongueLen / 2, 0, 0);
+  const tongueMat = new THREE.MeshStandardMaterial({
+    color: 0xbbbbbb, metalness: 0.8, roughness: 0.3,
+  });
+  for (let i = 0; i < 2; i++) {
+    const tongue = new THREE.Mesh(tongueGeo, tongueMat);
+    const sideZ = i === 0 ? -RAIL_HALF : RAIL_HALF;
+    tongue.position.set(SWITCH_START_X, 0.35, sideZ);
+    tongue.userData = { side: i === 0 ? -1 : 1, baseZ: sideZ };
+    scene.add(tongue);
+    tongueRails.push(tongue);
+  }
+
+  switchMarkers = {
+    backNormal: makeSwitchMarker(0x3366cc, 'box'),
+    backDerail: makeSwitchMarker(0xcc3333, 'cone'),
+    frontNormal: makeSwitchMarker(0x3366cc, 'box'),
+    frontDerail: makeSwitchMarker(0xcc3333, 'cone'),
+  };
+  switchMarkers.backNormal.position.set(SWITCH_START_X - 6, 0.4, -SWITCH_LATERAL * 0.5);
+  switchMarkers.backDerail.position.set(SWITCH_START_X - 6, 0.4, -SWITCH_LATERAL * 0.5);
+  switchMarkers.frontNormal.position.set(SWITCH_START_X - 6, 0.4, SWITCH_LATERAL * 0.5);
+  switchMarkers.frontDerail.position.set(SWITCH_START_X - 6, 0.4, SWITCH_LATERAL * 0.5);
+  for (const k in switchMarkers) {
+    switchMarkers[k].visible = false;
+    scene.add(switchMarkers[k]);
+  }
+
+  personGroup = new THREE.Group();
+  personGroup.position.set(-18, 0, 3.5);
+  const head = new THREE.Mesh(
+    new THREE.SphereGeometry(0.28, 16, 16),
+    new THREE.MeshStandardMaterial({ color: 0xddccaa })
+  );
+  head.position.y = 1.75;
+  personGroup.add(head);
+  const body = new THREE.Mesh(
+    new THREE.BoxGeometry(0.5, 0.9, 0.35),
+    new THREE.MeshStandardMaterial({ color: 0x2244aa })
+  );
+  body.position.y = 1.1;
+  personGroup.add(body);
+  for (const x of [-0.14, 0.14]) {
+    const leg = new THREE.Mesh(
+      new THREE.BoxGeometry(0.18, 0.7, 0.22),
+      new THREE.MeshStandardMaterial({ color: 0x333355 })
+    );
+    leg.position.set(x, 0.35, 0);
+    personGroup.add(leg);
+  }
+  personArm = new THREE.Group();
+  personArm.position.set(0.25, 1.5, 0);
+  const armMesh = new THREE.Mesh(
+    new THREE.BoxGeometry(0.16, 0.8, 0.16),
+    new THREE.MeshStandardMaterial({ color: 0x2244aa })
+  );
+  armMesh.position.y = -0.4;
+  personArm.add(armMesh);
+  personGroup.add(personArm);
+  const armL = new THREE.Mesh(
+    new THREE.BoxGeometry(0.16, 0.8, 0.16),
+    new THREE.MeshStandardMaterial({ color: 0x2244aa })
+  );
+  armL.position.set(-0.25, 1.1, 0);
+  personGroup.add(armL);
+  const label = makeLabel('お前', '#ffcc00');
+  label.position.set(0, 2.7, 0);
+  label.scale.set(2.4, 0.6, 1);
+  personGroup.add(label);
+  scene.add(personGroup);
+}
+function makeSwitchMarker(color, kind) {
+  const g = new THREE.Group();
+  const mat = new THREE.MeshStandardMaterial({ color, roughness: 0.5 });
+  if (kind === 'box') {
+    const m = new THREE.Mesh(new THREE.BoxGeometry(0.7, 0.5, 0.7), mat);
+    m.position.y = 0.25;
+    g.add(m);
+  } else {
+    const m = new THREE.Mesh(new THREE.ConeGeometry(0.4, 0.9, 8), mat);
+    m.position.y = 0.45;
+    g.add(m);
+  }
+  return g;
+}
+
+// ===== Trolley =====
+function buildTrolley() {
+  trolley = new THREE.Group();
+  const body = new THREE.Mesh(
+    new THREE.BoxGeometry(TROLLEY_L, TROLLEY_H, TROLLEY_W),
+    new THREE.MeshStandardMaterial({ color: 0xc87533, roughness: 0.6 })
+  );
+  body.position.y = TROLLEY_H / 2 + 0.6;
+  trolley.add(body);
+  const rim = new THREE.Mesh(
+    new THREE.BoxGeometry(TROLLEY_L + 0.1, 0.12, TROLLEY_W + 0.1),
+    new THREE.MeshStandardMaterial({ color: 0x8b5a2a })
+  );
+  rim.position.y = TROLLEY_H + 0.66;
+  trolley.add(rim);
+  const wheelGeo = new THREE.CylinderGeometry(0.42, 0.42, 0.25, 16);
+  const wheelMat = new THREE.MeshStandardMaterial({ color: 0x222222 });
+  for (const [x, z] of [[-1.8, -RAIL_HALF], [1.8, -RAIL_HALF], [-1.8, RAIL_HALF], [1.8, RAIL_HALF]]) {
+    const w = new THREE.Mesh(wheelGeo, wheelMat);
+    w.position.set(x, 0.42, z);
+    w.rotation.z = Math.PI / 2;
+    trolley.add(w);
+  }
+  for (const x of [-1.0, 1.0]) {
+    const head = new THREE.Mesh(
+      new THREE.SphereGeometry(0.32, 12, 12),
+      new THREE.MeshStandardMaterial({ color: 0xddccaa })
+    );
+    head.position.set(x, TROLLEY_H + 0.95, 0);
+    trolley.add(head);
+    const body2 = new THREE.Mesh(
+      new THREE.BoxGeometry(0.6, 0.7, 0.45),
+      new THREE.MeshStandardMaterial({ color: 0x444488 })
+    );
+    body2.position.set(x, TROLLEY_H + 0.5, 0);
+    trolley.add(body2);
+  }
+  scene.add(trolley);
+}
+
+// ===== Locomotive =====
+function buildLocomotive() {
+  locomotive = new THREE.Group();
+  const body = new THREE.Mesh(
+    new THREE.BoxGeometry(8, 2.2, 3.2),
+    new THREE.MeshStandardMaterial({ color: 0x2a5aaa, metalness: 0.5, roughness: 0.4 })
+  );
+  body.position.y = 1.8;
+  locomotive.add(body);
+  const cab = new THREE.Mesh(
+    new THREE.BoxGeometry(2.5, 1.4, 3.0),
+    new THREE.MeshStandardMaterial({ color: 0x1a3a8a })
+  );
+  cab.position.set(2.5, 3.2, 0);
+  locomotive.add(cab);
+  const light = new THREE.Mesh(
+    new THREE.SphereGeometry(0.3, 12, 12),
+    new THREE.MeshBasicMaterial({ color: 0xffff88 })
+  );
+  light.position.set(-4, 2.2, 0);
+  locomotive.add(light);
+  const wheelGeo = new THREE.CylinderGeometry(0.6, 0.6, 0.3, 16);
+  const wheelMat = new THREE.MeshStandardMaterial({ color: 0x111111 });
+  for (const [x, z] of [[-2.5, -1.4], [2.5, -1.4], [-2.5, 1.4], [2.5, 1.4]]) {
+    const w = new THREE.Mesh(wheelGeo, wheelMat);
+    w.position.set(x, 0.6, z);
+    w.rotation.z = Math.PI / 2;
+    locomotive.add(w);
+  }
+  locomotive.visible = false;
+  scene.add(locomotive);
+}
+
+// ===== Houses =====
+function buildHouses() {
+  const houses = [
+    { x: -25, z: -18, w: 6, h: 4, d: 5, color: 0xd4c4a4, roof: 0x8b3a2a },
+    { x: -12, z: -20, w: 7, h: 4.5, d: 5, color: 0xe0d0b0, roof: 0x6a3a2a },
+    { x: 2, z: -18, w: 6, h: 4, d: 5, color: 0xccccaa, roof: 0x7a3a3a },
+    { x: 15, z: -20, w: 7, h: 4, d: 5, color: 0xd0c0a0, roof: 0x5a3a2a },
+  ];
+  for (const hd of houses) scene.add(makeHouse(hd.x, hd.z, hd.w, hd.h, hd.d, hd.color, hd.roof));
+}
+function makeHouse(x, z, w, h, d, color, roofColor) {
+  const g = new THREE.Group();
+  const body = new THREE.Mesh(
+    new THREE.BoxGeometry(w, h, d),
+    new THREE.MeshStandardMaterial({ color, roughness: 0.9 })
+  );
+  body.position.y = h / 2;
+  g.add(body);
+  const roof = new THREE.Mesh(
+    new THREE.ConeGeometry(Math.max(w, d) * 0.75, 2.5, 4),
+    new THREE.MeshStandardMaterial({ color: roofColor, roughness: 0.8 })
+  );
+  roof.position.y = h + 1.25;
+  roof.rotation.y = Math.PI / 4;
+  g.add(roof);
+  const door = new THREE.Mesh(
+    new THREE.BoxGeometry(1, 1.8, 0.1),
+    new THREE.MeshStandardMaterial({ color: 0x5a3a1a })
+  );
+  door.position.set(0, 0.9, d / 2 + 0.05);
+  g.add(door);
+  for (const wx of [-w * 0.3, w * 0.3]) {
+    const win = new THREE.Mesh(
+      new THREE.BoxGeometry(0.9, 0.9, 0.1),
+      new THREE.MeshStandardMaterial({ color: 0x88aacc, emissive: 0x223344 })
+    );
+    win.position.set(wx, h * 0.6, d / 2 + 0.05);
+    g.add(win);
+  }
+  g.position.set(x, 0, z);
+  return g;
+}
+
+function makeLabel(text, color = '#ffffff') {
+  const cnv = document.createElement('canvas');
+  cnv.width = 320;
+  cnv.height = 80;
+  const c = cnv.getContext('2d');
+  c.fillStyle = 'rgba(0,0,0,0.78)';
+  c.fillRect(0, 0, 320, 80);
+  c.fillStyle = color;
+  c.font = 'bold 44px sans-serif';
+  c.textAlign = 'center';
+  c.textBaseline = 'middle';
+  c.fillText(text, 160, 40);
+  const tex = new THREE.CanvasTexture(cnv);
+  const mat = new THREE.SpriteMaterial({ map: tex, depthTest: false });
+  const sprite = new THREE.Sprite(mat);
+  sprite.scale.set(6, 1.5, 1);
+  return sprite;
+}
+function makeTree(x, z) {
+  const g = new THREE.Group();
+  const trunk = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.3, 0.4, 3, 6),
+    new THREE.MeshStandardMaterial({ color: 0x5a3a1a })
+  );
+  trunk.position.y = 1.5;
+  g.add(trunk);
+  const leaves = new THREE.Mesh(
+    new THREE.ConeGeometry(2, 5, 8),
+    new THREE.MeshStandardMaterial({ color: 0x2a5a2a, roughness: 1 })
+  );
+  leaves.position.y = 5;
+  g.add(leaves);
+  g.position.set(x, 0, z);
+  return g;
+}
+
+// ===== Target objects =====
+function createTargetObject(id) {
+  const group = new THREE.Group();
+  switch (id) {
+    case '5people':
+      for (let i = 0; i < 5; i++) group.add(createPerson((i - 2) * 1.2, 0, 0, 0x88ff88));
+      break;
+    case '1person':
+      group.add(createPerson(0, 0, 0, 0xff8888));
+      break;
+    case 'children': {
+      for (let i = 0; i < 4; i++) group.add(createBottle((i - 1.5) * 0.8, 0, 0, 0x4a90e2, 0.35, 1));
+      const rack = new THREE.Mesh(
+        new THREE.BoxGeometry(3.2, 0.2, 0.6),
+        new THREE.MeshStandardMaterial({ color: 0x8b6a3a })
+      );
+      rack.position.y = 0.9;
+      group.add(rack);
+      break;
+    }
+    case 'purewater':
+      group.add(createBottle(0, 0, 0, 0x55ccff, 1.2, 2.2));
+      break;
+    case 'stones':
+      for (let i = 0; i < 4; i++) {
+        const s = new THREE.Mesh(
+          new THREE.DodecahedronGeometry(0.35),
+          new THREE.MeshStandardMaterial({ color: 0x888888, roughness: 0.9 })
+        );
+        s.position.set((i - 1.5) * 0.8, 0.35, 0);
+        group.add(s);
+      }
+      break;
+    case 'concrete': {
+      const c = new THREE.Mesh(
+        new THREE.BoxGeometry(2, 1.4, 1.4),
+        new THREE.MeshStandardMaterial({ color: 0x888888, roughness: 0.9 })
+      );
+      c.position.y = 0.7;
+      group.add(c);
+      break;
+    }
+    case 'steel': {
+      const s = new THREE.Mesh(
+        new THREE.BoxGeometry(3.5, 0.5, 0.8),
+        new THREE.MeshStandardMaterial({ color: 0xaaaaaa, metalness: 0.8, roughness: 0.3 })
+      );
+      s.position.y = 0.25;
+      group.add(s);
+      break;
+    }
+    case 'bricks':
+      for (let r = 0; r < 2; r++) {
+        for (let c = 0; c < 3; c++) {
+          const b = new THREE.Mesh(
+            new THREE.BoxGeometry(0.7, 0.5, 0.5),
+            new THREE.MeshStandardMaterial({ color: 0xa84a3a })
+          );
+          b.position.set((c - 1) * 0.75, 0.25 + r * 0.5, 0);
+          group.add(b);
+        }
+      }
+      break;
+    case 'landmine': {
+      const disc = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.6, 0.6, 0.25, 16),
+        new THREE.MeshStandardMaterial({ color: 0x555555, metalness: 0.5, roughness: 0.5 })
+      );
+      disc.position.y = 0.15;
+      group.add(disc);
+      const dome = new THREE.Mesh(
+        new THREE.SphereGeometry(0.25, 12, 12, 0, Math.PI * 2, 0, Math.PI / 2),
+        new THREE.MeshStandardMaterial({ color: 0x666666, metalness: 0.6 })
+      );
+      dome.position.y = 0.28;
+      group.add(dome);
+      const led = new THREE.Mesh(
+        new THREE.SphereGeometry(0.08, 8, 8),
+        new THREE.MeshBasicMaterial({ color: 0xff2222 })
+      );
+      led.position.y = 0.55;
+      group.add(led);
+      break;
+    }
+    case 'wheelstop': {
+      const base = new THREE.Mesh(
+        new THREE.BoxGeometry(2.2, 0.4, 1.6),
+        new THREE.MeshStandardMaterial({ color: 0x333333, metalness: 0.7, roughness: 0.4 })
+      );
+      base.position.y = 0.2;
+      group.add(base);
+      const stopper = new THREE.Mesh(
+        new THREE.BoxGeometry(0.6, 1.4, 1.4),
+        new THREE.MeshStandardMaterial({ color: 0xaa2222, metalness: 0.5 })
+      );
+      stopper.position.y = 1.0;
+      group.add(stopper);
+      const yellowStripes = new THREE.Mesh(
+        new THREE.BoxGeometry(0.62, 0.3, 1.42),
+        new THREE.MeshStandardMaterial({ color: 0xffcc00, emissive: 0x332200 })
+      );
+      yellowStripes.position.y = 1.5;
+      group.add(yellowStripes);
+      break;
+    }
+    case '5yen': {
+      const coin = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.6, 0.6, 0.08, 24),
+        new THREE.MeshStandardMaterial({ color: 0xd4a017, metalness: 0.9, roughness: 0.2 })
+      );
+      coin.position.y = 0.5;
+      coin.rotation.x = Math.PI / 2;
+      group.add(coin);
+      const hole = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.15, 0.15, 0.1, 16),
+        new THREE.MeshBasicMaterial({ color: 0x000000 })
+      );
+      hole.position.y = 0.5;
+      hole.rotation.x = Math.PI / 2;
+      group.add(hole);
+      break;
+    }
+    case 'pigeon': {
+      const body = new THREE.Mesh(
+        new THREE.SphereGeometry(0.45, 12, 10),
+        new THREE.MeshStandardMaterial({ color: 0x888888, roughness: 0.8 })
+      );
+      body.scale.set(1.2, 0.8, 0.7);
+      body.position.y = 0.5;
+      group.add(body);
+      const head = new THREE.Mesh(
+        new THREE.SphereGeometry(0.22, 10, 10),
+        new THREE.MeshStandardMaterial({ color: 0x777777 })
+      );
+      head.position.set(0.55, 0.8, 0);
+      group.add(head);
+      const beak = new THREE.Mesh(
+        new THREE.ConeGeometry(0.08, 0.2, 6),
+        new THREE.MeshStandardMaterial({ color: 0xd4a017 })
+      );
+      beak.position.set(0.78, 0.78, 0);
+      beak.rotation.z = -Math.PI / 2;
+      group.add(beak);
+      const eye = new THREE.Mesh(
+        new THREE.SphereGeometry(0.04, 6, 6),
+        new THREE.MeshBasicMaterial({ color: 0x000000 })
+      );
+      eye.position.set(0.62, 0.85, 0.12);
+      group.add(eye);
+      const wing = new THREE.Mesh(
+        new THREE.BoxGeometry(0.5, 0.05, 0.4),
+        new THREE.MeshStandardMaterial({ color: 0x666666 })
+      );
+      wing.position.set(-0.1, 0.6, 0.25);
+      wing.rotation.z = 0.3;
+      group.add(wing);
+      break;
+    }
+    case 'ai': {
+      const rack = new THREE.Mesh(
+        new THREE.BoxGeometry(2.5, 3, 1.6),
+        new THREE.MeshStandardMaterial({ color: 0x111122, metalness: 0.6, roughness: 0.4 })
+      );
+      rack.position.y = 1.5;
+      group.add(rack);
+      for (let row = 0; row < 5; row++) {
+        for (let col = 0; col < 6; col++) {
+          const led = new THREE.Mesh(
+            new THREE.SphereGeometry(0.06, 6, 6),
+            new THREE.MeshBasicMaterial({ color: (row + col) % 3 === 0 ? 0x00ff88 : (row + col) % 3 === 1 ? 0x00aaff : 0xffaa00 })
+          );
+          led.position.set(-1 + col * 0.4, 0.4 + row * 0.55, 0.82);
+          group.add(led);
+        }
+      }
+      const cableMat = new THREE.MeshStandardMaterial({ color: 0x222222 });
+      for (let i = 0; i < 3; i++) {
+        const cable = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.05, 0.05, 1.5, 8),
+          cableMat
+        );
+        cable.position.set(-1 + i * 0.5, 3.2, 0);
+        cable.rotation.x = Math.PI / 2;
+        group.add(cable);
+      }
+      break;
+    }
+    case 'cat': {
+      const body = new THREE.Mesh(
+        new THREE.SphereGeometry(0.4, 12, 10),
+        new THREE.MeshStandardMaterial({ color: 0xeeaa66, roughness: 0.9 })
+      );
+      body.scale.set(1.4, 0.9, 0.9);
+      body.position.y = 0.45;
+      group.add(body);
+      const head = new THREE.Mesh(
+        new THREE.SphereGeometry(0.25, 12, 12),
+        new THREE.MeshStandardMaterial({ color: 0xeeaa66 })
+      );
+      head.position.set(0.55, 0.65, 0);
+      group.add(head);
+      for (const dz of [-0.12, 0.12]) {
+        const ear = new THREE.Mesh(
+          new THREE.ConeGeometry(0.08, 0.2, 4),
+          new THREE.MeshStandardMaterial({ color: 0xeeaa66 })
+        );
+        ear.position.set(0.55, 0.9, dz);
+        group.add(ear);
+      }
+      const tail = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.05, 0.03, 0.7, 6),
+        new THREE.MeshStandardMaterial({ color: 0xeeaa66 })
+      );
+      tail.position.set(-0.65, 0.6, 0.15);
+      tail.rotation.z = 0.5;
+      group.add(tail);
+      break;
+    }
+    case 'guitar': {
+      const bodyG = new THREE.Mesh(
+        new THREE.BoxGeometry(0.9, 0.15, 1.2),
+        new THREE.MeshStandardMaterial({ color: 0xb8652a, roughness: 0.4 })
+      );
+      bodyG.position.y = 0.5;
+      group.add(bodyG);
+      const neck = new THREE.Mesh(
+        new THREE.BoxGeometry(0.18, 0.08, 1.4),
+        new THREE.MeshStandardMaterial({ color: 0x5a3a1a })
+      );
+      neck.position.set(0, 0.55, -1.0);
+      group.add(neck);
+      const hole = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.2, 0.2, 0.16, 16),
+        new THREE.MeshBasicMaterial({ color: 0x000000 })
+      );
+      hole.position.set(0, 0.5, 0.15);
+      group.add(hole);
+      break;
+    }
+    case 'trophy': {
+      const base = new THREE.Mesh(
+        new THREE.BoxGeometry(0.8, 0.3, 0.8),
+        new THREE.MeshStandardMaterial({ color: 0x5a3a1a })
+      );
+      base.position.y = 0.15;
+      group.add(base);
+      const stem = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.1, 0.1, 0.5, 8),
+        new THREE.MeshStandardMaterial({ color: 0xd4a017, metalness: 0.9, roughness: 0.2 })
+      );
+      stem.position.y = 0.55;
+      group.add(stem);
+      const cup = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.5, 0.3, 0.7, 16),
+        new THREE.MeshStandardMaterial({ color: 0xd4a017, metalness: 0.9, roughness: 0.2 })
+      );
+      cup.position.y = 1.15;
+      group.add(cup);
+      for (const dx of [-0.55, 0.55]) {
+        const handle = new THREE.Mesh(
+          new THREE.TorusGeometry(0.2, 0.05, 8, 16, Math.PI),
+          new THREE.MeshStandardMaterial({ color: 0xd4a017, metalness: 0.9 })
+        );
+        handle.position.set(dx, 1.15, 0);
+        handle.rotation.z = dx > 0 ? -Math.PI / 2 : Math.PI / 2;
+        group.add(handle);
+      }
+      break;
+    }
+    case 'icecream': {
+      const cone = new THREE.Mesh(
+        new THREE.ConeGeometry(0.3, 0.7, 8),
+        new THREE.MeshStandardMaterial({ color: 0xd4a017 })
+      );
+      cone.position.y = 0.35;
+      cone.rotation.x = Math.PI;
+      group.add(cone);
+      const scoop = new THREE.Mesh(
+        new THREE.SphereGeometry(0.35, 12, 10),
+        new THREE.MeshStandardMaterial({ color: 0xffccdd })
+      );
+      scoop.position.y = 0.9;
+      group.add(scoop);
+      const drip = new THREE.Mesh(
+        new THREE.SphereGeometry(0.15, 8, 8),
+        new THREE.MeshStandardMaterial({ color: 0xffccdd })
+      );
+      drip.scale.set(1, 1.5, 1);
+      drip.position.set(0.2, 0.7, 0.2);
+      group.add(drip);
+      break;
+    }
+    case 'lantern': {
+      const pole = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.05, 0.05, 2.2, 8),
+        new THREE.MeshStandardMaterial({ color: 0x5a3a1a })
+      );
+      pole.position.y = 1.1;
+      group.add(pole);
+      const lantern = new THREE.Mesh(
+        new THREE.SphereGeometry(0.5, 12, 12),
+        new THREE.MeshStandardMaterial({ color: 0xcc2222, emissive: 0x441100 })
+      );
+      lantern.scale.set(1, 1.2, 1);
+      lantern.position.set(0.4, 1.8, 0);
+      group.add(lantern);
+      break;
+    }
+    case 'goldfish': {
+      const bowl = new THREE.Mesh(
+        new THREE.SphereGeometry(0.5, 16, 12),
+        new THREE.MeshStandardMaterial({ color: 0x88ccff, transparent: true, opacity: 0.4 })
+      );
+      bowl.position.y = 0.5;
+      group.add(bowl);
+      for (let i = 0; i < 2; i++) {
+        const fish = new THREE.Mesh(
+          new THREE.SphereGeometry(0.12, 8, 8),
+          new THREE.MeshStandardMaterial({ color: 0xff6600 })
+        );
+        fish.scale.set(1.5, 1, 0.6);
+        fish.position.set(-0.15 + i * 0.3, 0.5, 0.05 * i);
+        group.add(fish);
+      }
+      break;
+    }
+    case 'suitcase': {
+      const body = new THREE.Mesh(
+        new THREE.BoxGeometry(1.4, 1.6, 0.5),
+        new THREE.MeshStandardMaterial({ color: 0x3366aa, roughness: 0.5 })
+      );
+      body.position.y = 0.8;
+      group.add(body);
+      const handle = new THREE.Mesh(
+        new THREE.TorusGeometry(0.2, 0.04, 6, 12, Math.PI),
+        new THREE.MeshStandardMaterial({ color: 0x222222 })
+      );
+      handle.position.y = 1.7;
+      group.add(handle);
+      const sticker = new THREE.Mesh(
+        new THREE.BoxGeometry(0.3, 0.3, 0.05),
+        new THREE.MeshStandardMaterial({ color: 0xffcc00 })
+      );
+      sticker.position.set(0.3, 1.1, 0.28);
+      group.add(sticker);
+      break;
+    }
+    case 'home_parents': {
+      const body = new THREE.Mesh(
+        new THREE.BoxGeometry(3, 2.5, 2.5),
+        new THREE.MeshStandardMaterial({ color: 0xb89a6a, roughness: 0.9 })
+      );
+      body.position.y = 1.25;
+      group.add(body);
+      const roof = new THREE.Mesh(
+        new THREE.ConeGeometry(2.5, 1.5, 4),
+        new THREE.MeshStandardMaterial({ color: 0x4a3a2a, roughness: 0.8 })
+      );
+      roof.position.y = 3.25;
+      roof.rotation.y = Math.PI / 4;
+      group.add(roof);
+      for (let i = 0; i < 2; i++) {
+        const win = new THREE.Mesh(
+          new THREE.BoxGeometry(0.6, 0.6, 0.1),
+          new THREE.MeshBasicMaterial({ color: 0xffcc88 })
+        );
+        win.position.set(-0.7 + i * 1.4, 1.4, 1.28);
+        group.add(win);
+      }
+      const chimney = new THREE.Mesh(
+        new THREE.BoxGeometry(0.4, 1.2, 0.4),
+        new THREE.MeshStandardMaterial({ color: 0x6a5a4a })
+      );
+      chimney.position.set(0.8, 3.5, -0.5);
+      group.add(chimney);
+      break;
+    }
+    case 'rental': {
+      const body = new THREE.Mesh(
+        new THREE.BoxGeometry(2.5, 3.5, 2.5),
+        new THREE.MeshStandardMaterial({ color: 0xd0d0d0, roughness: 0.6 })
+      );
+      body.position.y = 1.75;
+      group.add(body);
+      const balcony = new THREE.Mesh(
+        new THREE.BoxGeometry(2.5, 0.15, 0.6),
+        new THREE.MeshStandardMaterial({ color: 0x888888 })
+      );
+      balcony.position.set(0, 2.2, 1.55);
+      group.add(balcony);
+      for (let r = 0; r < 2; r++) {
+        for (let c = 0; c < 2; c++) {
+          const win = new THREE.Mesh(
+            new THREE.BoxGeometry(0.6, 0.6, 0.1),
+            new THREE.MeshStandardMaterial({ color: 0x88aacc, emissive: 0x223344 })
+          );
+          win.position.set(-0.7 + c * 1.4, 0.8 + r * 1.4, 1.28);
+          group.add(win);
+        }
+      }
+      const tank = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.4, 0.4, 0.6, 10),
+        new THREE.MeshStandardMaterial({ color: 0xaaaaaa })
+      );
+      tank.position.set(0, 3.8, 0);
+      group.add(tank);
+      break;
+    }
+    case 'soviet_collapse':
+      group.add(makeDatePlate('12/25', 0xffcc00));
+      break;
+    case 'soviet_found':
+      group.add(makeDatePlate('12/30', 0xcc3333));
+      break;
+    case 'knowledge': {
+      for (let i = 0; i < 3; i++) {
+        const book = new THREE.Mesh(
+          new THREE.BoxGeometry(1.2, 0.3, 0.8),
+          new THREE.MeshStandardMaterial({ color: [0xaa3333, 0x3366aa, 0x33aa66][i] })
+        );
+        book.position.set(-0.3 + i * 0.3, 0.15 + i * 0.3, 0);
+        book.rotation.y = rand(-0.3, 0.3);
+        group.add(book);
+      }
+      const brain = new THREE.Mesh(
+        new THREE.SphereGeometry(0.4, 12, 10),
+        new THREE.MeshStandardMaterial({ color: 0xffddaa, emissive: 0x442200 })
+      );
+      brain.scale.set(1.1, 0.9, 1);
+      brain.position.set(0.3, 1.3, 0);
+      group.add(brain);
+      break;
+    }
+    case 'money': {
+      for (let i = 0; i < 5; i++) {
+        const bill = new THREE.Mesh(
+          new THREE.BoxGeometry(1.0, 0.05, 0.5),
+          new THREE.MeshStandardMaterial({ color: 0x88aa66 })
+        );
+        bill.position.set(0, 0.05 + i * 0.1, 0);
+        bill.rotation.y = rand(-0.2, 0.2);
+        group.add(bill);
+      }
+      break;
+    }
+    case 'parents': {
+      group.add(createPerson(-0.5, 0, 0, 0x6688aa, true));
+      group.add(createPerson(0.5, 0, 0, 0xaa6688, true));
+      break;
+    }
+    case 'lover': {
+      group.add(createPerson(0, 0, 0, 0xff88aa));
+      const heart = new THREE.Mesh(
+        new THREE.SphereGeometry(0.2, 8, 8),
+        new THREE.MeshBasicMaterial({ color: 0xff3366 })
+      );
+      heart.position.set(0, 2.3, 0);
+      group.add(heart);
+      break;
+    }
+    case 'doomed5':
+      for (let i = 0; i < 5; i++) group.add(createPerson((i - 2) * 1.1, 0, 0, 0xcccccc, false, true));
+      break;
+    case 'babies2': {
+      for (let i = 0; i < 2; i++) {
+        const bx = (i - 0.5) * 1.2;
+        const cart = new THREE.Mesh(
+          new THREE.BoxGeometry(0.9, 0.4, 0.6),
+          new THREE.MeshStandardMaterial({ color: 0xcccccc })
+        );
+        cart.position.set(bx, 0.4, 0);
+        group.add(cart);
+        const baby = new THREE.Mesh(
+          new THREE.SphereGeometry(0.22, 10, 10),
+          new THREE.MeshStandardMaterial({ color: 0xffccaa })
+        );
+        baby.position.set(bx, 0.85, 0);
+        group.add(baby);
+        for (const wx of [-0.35, 0.35]) {
+          const w = new THREE.Mesh(
+            new THREE.CylinderGeometry(0.15, 0.15, 0.05, 10),
+            new THREE.MeshStandardMaterial({ color: 0x333333 })
+          );
+          w.position.set(bx + wx, 0.15, 0.3);
+          w.rotation.z = Math.PI / 2;
+          group.add(w);
+          const w2 = w.clone();
+          w2.position.z = -0.3;
+          group.add(w2);
+        }
+      }
+      break;
+      
+    }
+    case 'thesis': {
+      const body = new THREE.Mesh(
+        new THREE.BoxGeometry(0.9, 0.25, 0.45),
+        new THREE.MeshStandardMaterial({ color: 0x222222, roughness: 0.4 })
+      );
+      body.position.y = 0.2;
+      group.add(body);
+      const plug = new THREE.Mesh(
+        new THREE.BoxGeometry(0.3, 0.18, 0.32),
+        new THREE.MeshStandardMaterial({ color: 0xcccccc, metalness: 0.8 })
+      );
+      plug.position.set(0.55, 0.2, 0);
+      group.add(plug);
+      const led = new THREE.Mesh(
+        new THREE.SphereGeometry(0.06, 8, 8),
+        new THREE.MeshBasicMaterial({ color: 0xff3333 })
+      );
+      led.position.set(-0.3, 0.35, 0);
+      group.add(led);
+      break;
+    }
+    case 'spaghetti_code': {
+      const monitor = new THREE.Mesh(
+        new THREE.BoxGeometry(1.6, 1.2, 0.2),
+        new THREE.MeshStandardMaterial({ color: 0x111111 })
+      );
+      monitor.position.y = 0.9;
+      group.add(monitor);
+      const screen = new THREE.Mesh(
+        new THREE.PlaneGeometry(1.4, 1.0),
+        new THREE.MeshBasicMaterial({ color: 0x00ff66 })
+      );
+      screen.position.set(0, 0.9, 0.11);
+      group.add(screen);
+      const stand = new THREE.Mesh(
+        new THREE.BoxGeometry(0.4, 0.3, 0.4),
+        new THREE.MeshStandardMaterial({ color: 0x333333 })
+      );
+      stand.position.y = 0.15;
+      group.add(stand);
+      break;
+    }
+    case 'ussr_camera': {
+      const cam = new THREE.Mesh(
+        new THREE.BoxGeometry(1.1, 0.7, 0.5),
+        new THREE.MeshStandardMaterial({ color: 0x222222, metalness: 0.6 })
+      );
+      cam.position.y = 0.55;
+      group.add(cam);
+      const lens = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.25, 0.28, 0.5, 16),
+        new THREE.MeshStandardMaterial({ color: 0x111111, metalness: 0.9 })
+      );
+      lens.rotation.x = Math.PI / 2;
+      lens.position.set(0, 0.55, 0.45);
+      group.add(lens);
+      break;
+    }
+    case 'berlin_wall': {
+      const wall = new THREE.Mesh(
+        new THREE.BoxGeometry(1.6, 1.8, 0.45),
+        new THREE.MeshStandardMaterial({ color: 0x999999, roughness: 0.9 })
+      );
+      wall.position.y = 0.9;
+      group.add(wall);
+      const paint = new THREE.Mesh(
+        new THREE.BoxGeometry(1.2, 0.7, 0.47),
+        new THREE.MeshStandardMaterial({ color: 0xff4488 })
+      );
+      paint.position.set(0.1, 1.0, 0);
+      group.add(paint);
+      break;
+    }
+    case 'yearbook': {
+      const cover = new THREE.Mesh(
+        new THREE.BoxGeometry(1.1, 0.16, 1.5),
+        new THREE.MeshStandardMaterial({ color: 0x1f3a60, roughness: 0.6 })
+      );
+      cover.position.y = 0.22;
+      group.add(cover);
+      const pages = new THREE.Mesh(
+        new THREE.BoxGeometry(1.02, 0.12, 1.42),
+        new THREE.MeshStandardMaterial({ color: 0xf0ead6, roughness: 0.9 })
+      );
+      pages.position.y = 0.22;
+      group.add(pages);
+      break;
+    }
+    case 'comm_coin': {
+      const caseBox = new THREE.Mesh(
+        new THREE.BoxGeometry(0.95, 0.14, 0.95),
+        new THREE.MeshStandardMaterial({ color: 0x2b4c7e, roughness: 0.4 })
+      );
+      caseBox.position.y = 0.2;
+      group.add(caseBox);
+      const coin = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.32, 0.32, 0.08, 24),
+        new THREE.MeshStandardMaterial({ color: 0xd8dee9, metalness: 0.95, roughness: 0.15 })
+      );
+      coin.position.y = 0.28;
+      group.add(coin);
+      break;
+    }
+    case 'newyear_card': {
+      const card = new THREE.Mesh(
+        new THREE.BoxGeometry(0.65, 0.03, 0.95),
+        new THREE.MeshStandardMaterial({ color: 0xf5e6e8, roughness: 0.8 })
+      );
+      card.position.y = 0.18;
+      card.rotation.y = 0.25;
+      group.add(card);
+      const stamp = new THREE.Mesh(
+        new THREE.BoxGeometry(0.16, 0.04, 0.2),
+        new THREE.MeshStandardMaterial({ color: 0xd62828 })
+      );
+      stamp.position.set(0.18, 0.2, -0.25);
+      stamp.rotation.y = 0.25;
+      group.add(stamp);
+      break;
+    }
+    case 'dead_roach': {
+      const shell = new THREE.Mesh(
+        new THREE.SphereGeometry(0.28, 12, 10),
+        new THREE.MeshStandardMaterial({ color: 0x3b1f14, roughness: 0.35 })
+      );
+      shell.scale.set(1.5, 0.45, 0.85);
+      shell.position.y = 0.14;
+      group.add(shell);
+      const legMat = new THREE.MeshStandardMaterial({ color: 0x24120b });
+      for (const side of [-1, 1]) {
+        for (let i = 0; i < 3; i++) {
+          const leg = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.03, 0.35), legMat);
+          leg.position.set(-0.18 + i * 0.18, 0.08, side * 0.22);
+          leg.rotation.y = side * (0.3 - i * 0.2);
+          group.add(leg);
+        }
+      }
+      break;
+    }
+  }
+  return group;
+}
+
+function makeDatePlate(text, color) {
+  const g = new THREE.Group();
+  const base = new THREE.Mesh(
+    new THREE.BoxGeometry(2, 1.4, 0.3),
+    new THREE.MeshStandardMaterial({ color: 0x222222 })
+  );
+  base.position.y = 1;
+  g.add(base);
+  const cnv = document.createElement('canvas');
+  cnv.width = 256;
+  cnv.height = 128;
+  const c = cnv.getContext('2d');
+  c.fillStyle = '#' + color.toString(16).padStart(6, '0');
+  c.fillRect(0, 0, 256, 128);
+  c.fillStyle = '#000';
+  c.font = 'bold 72px sans-serif';
+  c.textAlign = 'center';
+  c.textBaseline = 'middle';
+  c.fillText(text, 128, 64);
+  const tex = new THREE.CanvasTexture(cnv);
+  const plate = new THREE.Mesh(
+    new THREE.PlaneGeometry(1.8, 0.9),
+    new THREE.MeshBasicMaterial({ map: tex })
+  );
+  plate.position.set(0, 1, 0.16);
+  g.add(plate);
+  return g;
+}
+
+function createPerson(x, y, z, color, old = false, pale = false) {
+  const g = new THREE.Group();
+  const skin = pale ? 0xdddddd : 0xddccaa;
+  const head = new THREE.Mesh(
+    new THREE.SphereGeometry(0.35, 12, 12),
+    new THREE.MeshStandardMaterial({ color: skin })
+  );
+  head.position.set(x, y + 1.5, z);
+  g.add(head);
+  const hair = new THREE.Mesh(
+    new THREE.SphereGeometry(0.36, 12, 12, 0, Math.PI * 2, 0, Math.PI * 0.5),
+    new THREE.MeshStandardMaterial({ color: old ? 0xdddddd : 0x333333 })
+  );
+  hair.position.set(x, y + 1.55, z);
+  g.add(hair);
+  const body = new THREE.Mesh(
+    new THREE.BoxGeometry(0.6, 1.2, 0.4),
+    new THREE.MeshStandardMaterial({ color })
+  );
+  body.position.set(x, y + 0.6, z);
+  g.add(body);
+  for (const ax of [-0.4, 0.4]) {
+    const arm = new THREE.Mesh(
+      new THREE.BoxGeometry(0.15, 0.9, 0.15),
+      new THREE.MeshStandardMaterial({ color })
+    );
+    arm.position.set(x + ax, y + 0.9, z);
+    g.add(arm);
+  }
+  return g;
+}
+
+function createBottle(x, y, z, color, radius, height) {
+  const g = new THREE.Group();
+  const body = new THREE.Mesh(
+    new THREE.CylinderGeometry(radius, radius, height, 12),
+    new THREE.MeshStandardMaterial({ color, transparent: true, opacity: 0.75 })
+  );
+  body.position.set(x, y + height / 2, z);
+  g.add(body);
+  const cap = new THREE.Mesh(
+    new THREE.CylinderGeometry(radius * 0.4, radius * 0.4, 0.2, 8),
+    new THREE.MeshStandardMaterial({ color: 0x333333 })
+  );
+  cap.position.set(x, y + height + 0.1, z);
+  g.add(cap);
+  return g;
+}
+
+// ===== Game state =====
+let state;
+
+function newState() {
+  return {
+    round: 1,
+    maxRound: 5,
+    endless: false,
+    running: false,
+    finished: false,
+    dist: 0,
+    speed: V0,
+    timeLeft: 10,
+    decision: null,
+    switchTypeBack: null,
+    switchTypeFront: null,
+    switchBackDiverging: false,
+    switchFrontDiverging: false,
+    targetBack: null,
+    targetFront: null,
+    switchResolved: false,
+    brakeUsed: false,
+    braking: false,
+    accelerating: false,
+    brakeToggle: false,   // エンドレス用
+    accelToggle: false,   // エンドレス用
+    phase: 'initial',
+    impactPos: null,
+    impactTarget: null,
+    impactSide: null,
+    collisionEnergy: 0,
+    resultShown: false,
+    resultAt: 0,
+    locoAttacked: false,
+    locoX: LOCO_START_X,
+    saved: false,
+    tongueTargetAngle: 0,
+    tongueCurrentAngle: 0,
+    personArmTarget: 0,
+    personArmCurrent: 0,
+    leverTargetAngle: 0,
+    leverCurrentAngle: 0,
+    derailAnim: null,
+    hopAnim: null,
+    tiltAmount: 0,
+    stoppedByTap: false,
+    history: [],
+    ethics: 0,
+    effort: 0,
+    coldness: 0,
+    sovietHero: false,
+    sovietVillain: false,
+    isSovietHero: false,
+    isSovietVillain: false,
+    anthemLocked: false,
+    // エンドレス
+    endlessBlowAnim: null,
+    endlessStraightDist: 0,
+    endlessReturning: false,
+    dangerButton: null,
+    // 吹き飛ばしアニメ
+    blownTargets: [],
+    // 次のラウンドに移るタイマー
+    nextRoundTimer: null,
+  };
+}
+
+// ===== Bubbles =====
+let bubbleTimers = [];
+function clearBubbles() {
+  document.getElementById('bubble-layer').innerHTML = '';
+  for (const t of bubbleTimers) clearTimeout(t);
+  bubbleTimers = [];
+}
+function addBubble(text, x, y, delay = 0, praise = false, duration = 5000) {
+  const t = setTimeout(() => {
+    const layer = document.getElementById('bubble-layer');
+    const b = document.createElement('div');
+    b.className = 'bubble' + (praise ? ' praise' : '');
+    b.textContent = text;
+    b.addEventListener('click', (e) => {
+      e.stopPropagation();
+      if (!b.classList.contains('fadeout')) {
+        b.classList.add('fadeout');
+        setTimeout(() => b.remove(), 300);
+      }
+    });
+    layer.appendChild(b);
+    const rem = setTimeout(() => {
+      if (b.parentNode && !b.classList.contains('fadeout')) {
+        b.classList.add('fadeout');
+        setTimeout(() => b.remove(), 300);
+      }
+    }, duration);
+    bubbleTimers.push(rem);
+  }, delay);
+  bubbleTimers.push(t);
+}
+
+// ===== Gap visibility =====
+function updateDerailGapVisibility() {
+  const backIsDerail = state.switchTypeBack && state.switchTypeBack.kind === 'derail';
+  const frontIsDerail = state.switchTypeFront && state.switchTypeFront.kind === 'derail';
+  const backGapVisible = backIsDerail && !state.switchBackDiverging;
+  const frontGapVisible = frontIsDerail && !state.switchFrontDiverging;
+
+  if (derailGapGroups.curveBack) derailGapGroups.curveBack.visible = !backGapVisible;
+  if (derailGapGroups.parallelBack) derailGapGroups.parallelBack.visible = !backGapVisible;
+  if (derailGapGroups.curveFront) derailGapGroups.curveFront.visible = !frontGapVisible;
+  if (derailGapGroups.parallelFront) derailGapGroups.parallelFront.visible = !frontGapVisible;
+
+  if (!state._gapMarkers) {
+    state._gapMarkers = { back: makeGapMarker(), front: makeGapMarker() };
+    scene.add(state._gapMarkers.back);
+    scene.add(state._gapMarkers.front);
+  }
+  state._gapMarkers.back.visible = backGapVisible;
+  state._gapMarkers.back.position.set(SWITCH_END_X - 10, 0.4, -SWITCH_LATERAL * 0.5);
+  state._gapMarkers.front.visible = frontGapVisible;
+  state._gapMarkers.front.position.set(SWITCH_END_X - 10, 0.4, SWITCH_LATERAL * 0.5);
+}
+function makeGapMarker() {
+  const g = new THREE.Group();
+  const xMat = new THREE.MeshBasicMaterial({ color: 0xff2222 });
+  const bar1 = new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.1, 0.15), xMat);
+  bar1.rotation.y = Math.PI / 4;
+  bar1.position.y = 0.6;
+  g.add(bar1);
+  const bar2 = new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.1, 0.15), xMat);
+  bar2.rotation.y = -Math.PI / 4;
+  bar2.position.y = 0.6;
+  g.add(bar2);
+  const warn = new THREE.Mesh(
+    new THREE.BoxGeometry(0.2, 1.0, 0.2),
+    new THREE.MeshStandardMaterial({ color: 0xffff00, emissive: 0x666600 })
+  );
+  warn.position.y = 0.5;
+  g.add(warn);
+  const top = new THREE.Mesh(
+    new THREE.BoxGeometry(1.2, 0.6, 0.1),
+    new THREE.MeshStandardMaterial({ color: 0xffaa00 })
+  );
+  top.position.y = 1.2;
+  g.add(top);
+  return g;
+}
+
+function getTargetById(id) { return TARGETS.find(t => t.id === id); }
+function pickRandomTarget() {
+  const pool = TARGETS.filter(t => t.special !== 'soviet_collapse' && t.special !== 'soviet_found');
+  return pick(pool);
+}
+function pickPair() {
+  const pair = pick(PAIRS);
+  return [getTargetById(pair[0]), getTargetById(pair[1])];
+}
+
+function updateDangerButtons() {
+  const backBtn = document.getElementById('btn-back');
+  const frontBtn = document.getElementById('btn-front');
+  backBtn.classList.remove('danger');
+  frontBtn.classList.remove('danger');
+  if (!state.endless || state.switchResolved) return;
+  if (state.switchTypeBack && state.switchTypeBack.kind === 'derail' && !state.switchBackDiverging) {
+    backBtn.classList.add('danger');
+  }
+  if (state.switchTypeFront && state.switchTypeFront.kind === 'derail' && !state.switchFrontDiverging) {
+    frontBtn.classList.add('danger');
+  }
+}
+
+// ===== Start round =====
+function startRound() {
+  clearBubbles();
+  stopBrakeLoop();
+  stopVVVF();
+  flangeSoundTimer = 0;
+  if (state.nextRoundTimer) { clearTimeout(state.nextRoundTimer); state.nextRoundTimer = null; }
+  if (targetBackGroup) scene.remove(targetBackGroup);
+  if (targetFrontGroup) scene.remove(targetFrontGroup);
+  cleanupBlownTargets();
+
+  state.running = true;
+  state.finished = false;
+  state.dist = 0;
+  if (!state.endless) {
+    state.speed = V0;
+    state.brakeToggle = false;
+    state.accelToggle = false;
+  }
+  state.timeLeft = 10;
+  state.decision = null;
+  state.switchResolved = false;
+  state.brakeUsed = false;
+  state.braking = state.endless ? state.brakeToggle : false;
+  state.accelerating = state.endless ? state.accelToggle : false;
+  state.phase = state.endless ? 'follow' : 'initial';
+  state.impactPos = null;
+  state.impactTarget = null;
+  state.impactSide = null;
+  state.collisionEnergy = 0;
+  state.resultShown = false;
+  state.locoAttacked = false;
+  state.locoX = LOCO_START_X;
+  state.saved = false;
+  state.derailAnim = null;
+  state.hopAnim = null;
+  state.tiltAmount = 0;
+  state.stoppedByTap = false;
+  state.isSovietHero = false;
+  state.isSovietVillain = false;
+  state.endlessBlowAnim = null;
+  state.endlessStraightDist = 0;
+  state.endlessReturning = false;
+  state.dangerButton = null;
+
+  state.switchTypeBack = pickSwitchType();
+  state.switchTypeFront = pickSwitchType();
+  state.switchBackDiverging = Math.random() < 0.5;
+  state.switchFrontDiverging = Math.random() < 0.5;
+
+  const usePair = Math.random() < 0.5 && PAIRS.length > 0;
+  let tBack, tFront;
+  if (usePair) {
+    const [a, b] = pickPair();
+    if (Math.random() < 0.5) { tBack = a; tFront = b; }
+    else { tBack = b; tFront = a; }
+  } else {
+    tBack = pickRandomTarget();
+    tFront = pickRandomTarget();
+    while (tFront.id === tBack.id) tFront = pickRandomTarget();
+  }
+  state.targetBack = tBack;
+  state.targetFront = tFront;
+
+  targetBackGroup = createTargetObject(state.targetBack.id);
+  targetBackGroup.position.set(TARGET_X, 0.3, -SWITCH_LATERAL);
+  scene.add(targetBackGroup);
+  targetFrontGroup = createTargetObject(state.targetFront.id);
+  targetFrontGroup.position.set(TARGET_X, 0.3, SWITCH_LATERAL);
+  scene.add(targetFrontGroup);
+
+  document.getElementById('label-back').querySelector('.name').textContent = state.targetBack.name;
+  document.getElementById('label-front').querySelector('.name').textContent = state.targetFront.name;
+
+  if (state.endless) {
+    cameraState.pos.copy(new THREE.Vector3(START_X - 22, 9, 18));
+    cameraState.look.copy(new THREE.Vector3(START_X + 8, 1.2, 0));
+    cameraState.posTarget.copy(cameraState.pos);
+    cameraState.lookTarget.copy(cameraState.look);
+  } else {
+    cameraState.pos.copy(new THREE.Vector3(-18, 12, 22));
+    cameraState.look.set(0, 1, 0);
+    cameraState.posTarget.copy(cameraState.pos);
+    cameraState.lookTarget.copy(cameraState.look);
+  }
+  camera.fov = 55;
+  camera.updateProjectionMatrix();
+
+  trolley.position.set(START_X, 0.5, 0);
+  trolley.rotation.set(0, 0, 0);
+  trolley.visible = true;
+  trolley.scale.set(1, 1, 1);
+
+  state.tongueTargetAngle = 0;
+  state.tongueCurrentAngle = 0;
+  state.personArmTarget = 0;
+  state.personArmCurrent = 0;
+  state.leverTargetAngle = 0;
+  state.leverCurrentAngle = 0;
+
+  locomotive.visible = false;
+
+  document.getElementById('hud-round').textContent = state.endless ? '∞' : state.round;
+  document.getElementById('hud-status').textContent = '走行中';
+  document.getElementById('hud-speed').textContent = (state.speed * KMH).toFixed(1);
+  document.getElementById('hud-dist').textContent = DIST_TOTAL.toFixed(1);
+  document.getElementById('result-overlay').classList.remove('show');
+  document.getElementById('brake-ui').classList.remove('show');
+  updateBrakeButtonState();
+  document.getElementById('brake-status').textContent = state.endless
+    ? (state.brakeToggle ? 'ON(トグル)' : 'OFF')
+    : '未使用';
+  document.getElementById('decision-ui').style.display = 'flex';
+  document.getElementById('btn-back').disabled = false;
+  document.getElementById('btn-front').disabled = false;
+  document.getElementById('timer-top').style.display = 'block';
+  document.getElementById('timer-top').textContent = '10.0';
+  document.getElementById('result-wait').textContent = '';
+  document.getElementById('accelerate-btn').style.display = 'block';
+  updateAccelButtonState();
+  document.getElementById('end-btn').style.display = state.endless ? 'block' : 'none';
+
+  updateDerailGapVisibility();
+  updateDangerButtons();
+}
+
+function updateBrakeButtonState() {
+  const btn = document.getElementById('brake-btn');
+  if (state.endless) {
+    btn.textContent = state.brakeToggle ? 'ブレーキを緩める' : 'ブレーキを引く';
+    btn.classList.toggle('on', state.brakeToggle);
+    btn.classList.toggle('release', false);
+  } else {
+    btn.textContent = state.braking ? 'ブレーキを緩める' : 'ブレーキを引く';
+    btn.classList.toggle('release', state.braking);
+    btn.classList.toggle('on', false);
+  }
+}
+function updateAccelButtonState() {
+  const btn = document.getElementById('accelerate-btn');
+  if (state.endless) {
+    btn.classList.toggle('on', state.accelToggle);
+    btn.textContent = state.accelToggle ? '🚀 加速中 (OFFにする)' : '🚀 加速';
+  } else {
+    btn.classList.remove('on');
+    btn.textContent = '🚀 加速';
+  }
+}
+
+function cleanupBlownTargets() {
+  if (state.blownTargets) {
+    for (const b of state.blownTargets) {
+      try { scene.remove(b.mesh); } catch (e) {}
+    }
+    state.blownTargets = [];
+  }
+}
+
+// ===== Decisions =====
+function makeDecision(side) {
+  if (!state.running || state.decision !== null || state.switchResolved) return;
+  state.decision = side;
+  state.phase = 'follow';
+  document.getElementById('btn-back').disabled = true;
+  document.getElementById('btn-front').disabled = true;
+  document.getElementById('decision-ui').style.display = 'none';
+  document.getElementById('hud-status').textContent = side === 'back' ? '奥へ分岐' : '手前へ分岐';
+  if (side === 'back') {
+    state.tongueTargetAngle = -0.09;
+    state.leverTargetAngle = -0.7;
+    state.personArmTarget = -1.0;
+  } else {
+    state.tongueTargetAngle = 0.09;
+    state.leverTargetAngle = 0.7;
+    state.personArmTarget = 1.0;
+  }
+  playDecision();
+}
+
+function decideNone() {
+  if (!state.running || state.decision !== null) return;
+  state.decision = 'none';
+  state.phase = 'follow';
+  document.getElementById('btn-back').disabled = true;
+  document.getElementById('btn-front').disabled = true;
+  document.getElementById('decision-ui').style.display = 'none';
+  document.getElementById('hud-status').textContent = '判断なし';
+}
+function decideRandomForEndless() {
+  if (!state.running || state.decision !== null || state.switchResolved) return;
+  const side = Math.random() < 0.5 ? 'back' : 'front';
+  makeDecision(side);
+}
+
+function toggleBrake() {
+  if (!state.running) return;
+  if (state.endless) {
+    state.brakeToggle = !state.brakeToggle;
+    state.braking = state.brakeToggle;
+    state.brakeUsed = state.brakeUsed || state.brakeToggle;
+    updateBrakeButtonState();
+    document.getElementById('brake-status').textContent = state.brakeToggle ? 'ON(トグル)' : 'OFF';
+  } else {
+    state.braking = !state.braking;
+    state.brakeUsed = state.brakeUsed || state.braking;
+    updateBrakeButtonState();
+    document.getElementById('brake-status').textContent = state.braking ? '作動中... (1.75m/s²)' : '解除';
+  }
+}
+
+// ===== Trolley position =====
+function computeTrolleyPos(dist, decision) {
+  const x = START_X + dist;
+  let z = 0;
+  if (dist > DIST_SWITCH_START) {
+    const t = clamp((dist - DIST_SWITCH_START) / SWITCH_LEN, 0, 1);
+    const e = (1 - Math.cos(Math.PI * t)) / 2;
+    if (decision === 'back') z = -SWITCH_LATERAL * e;
+    else if (decision === 'front') z = SWITCH_LATERAL * e;
+    else z = 0;
+  }
+  return new THREE.Vector3(x, 0.5, z);
+}
+
+// ===== Update =====
+function update(dt) {
+  if (!state.running) return;
+
+  if (state.decision === null) {
+    state.timeLeft -= dt;
+    document.getElementById('timer-top').textContent = Math.max(0, state.timeLeft).toFixed(1);
+    if (state.timeLeft <= 0) {
+      if (state.endless) decideRandomForEndless();
+      else decideNone();
+    }
+  } else {
+    document.getElementById('timer-top').style.display = 'none';
+  }
+
+  if (state.braking) {
+    state.speed = Math.max(0, state.speed - BRAKE_DECEL * dt);
+  }
+  if (state.accelerating) {
+    state.speed += ACCEL * dt;
+  }
+
+  if (state.speed <= 0) {
+    state.speed = 0;
+    stopBrakeLoop();
+    stopVVVF();
+    if (!state.endless) {
+      finishStopped();
+      return;
+    }
+  }
+
+  const prevDist = state.dist;
+  state.dist += state.speed * dt;
+
+  const prevSection = Math.floor(prevDist / 50);
+  const newSection = Math.floor(state.dist / 50);
+  if (newSection > prevSection) playRailJoint();
+
+  if (state.dist > DIST_SWITCH_START && state.dist < DIST_SWITCH_END) {
+    flangeSoundTimer -= dt;
+    if (flangeSoundTimer <= 0) {
+      playFlangeScreech();
+      flangeSoundTimer = 0.15;
+    }
+  } else {
+    flangeSoundTimer = 0;
+  }
+
+  if (state.braking && !brakeLoopOsc) startBrakeLoop();
+  if (!state.braking && brakeLoopOsc) stopBrakeLoop();
+  if (state.accelerating && !vvvfOsc) startVVVF();
+  if (!state.accelerating && vvvfOsc) stopVVVF();
+  if (vvvfOsc) updateVVVF(state.speed);
+
+  if (!state.switchResolved && state.dist >= DIST_SWITCH_START) {
+    state.switchResolved = true;
+    resolveSwitch();
+    if (state.finished) {
+      stopBrakeLoop();
+      stopVVVF();
+      return;
+    }
+  }
+
+  const hitBack = state.decision === 'back' && state.dist >= DIST_TARGET;
+  const hitFront = state.decision === 'front' && state.dist >= DIST_TARGET;
+
+  if (!state.finished && (hitBack || hitFront)) {
+    stopBrakeLoop();
+    stopVVVF();
+    if (state.endless) {
+      endlessImpact(hitBack ? 'back' : 'front');
+    } else {
+      triggerImpact(hitBack ? 'back' : 'front');
+    }
+    return;
+  }
+
+  if (!state.finished && state.decision === 'none' && state.dist >= DIST_TARGET) {
+    stopBrakeLoop();
+    stopVVVF();
+    triggerDerail('none');
+    return;
+  }
+
+  const pos = computeTrolleyPos(state.dist, state.decision);
+  trolley.position.copy(pos);
+
+  if (state.dist > DIST_SWITCH_START && state.dist < DIST_SWITCH_END && state.decision !== 'none') {
+    const t = (state.dist - DIST_SWITCH_START) / SWITCH_LEN;
+    const slope = SWITCH_LATERAL * Math.PI / 2 * Math.sin(Math.PI * t) / SWITCH_LEN;
+    trolley.rotation.y = Math.atan(slope) * (state.decision === 'back' ? -1 : 1);
+  } else {
+    trolley.rotation.y = 0;
+  }
+
+  if (state.dist > DIST_SWITCH_START && state.dist < DIST_SWITCH_END) {
+    const speedKmh = state.speed * KMH;
+    if (speedKmh > 40) {
+      state.tiltAmount = Math.min(0.18, (speedKmh - 40) / 200);
+    } else {
+      state.tiltAmount = 0;
+    }
+  } else {
+    state.tiltAmount = 0;
+  }
+  trolley.rotation.z = state.tiltAmount * (state.decision === 'back' ? 1 : -1);
+
+  document.getElementById('hud-dist').textContent = (DIST_TOTAL - state.dist).toFixed(1);
+  document.getElementById('hud-speed').textContent = (state.speed * KMH).toFixed(1);
+
+  updateCameraTarget();
+  updateSwitchAnimations(dt);
+}
+
+// ===== Switch resolution =====
+function resolveSwitch() {
+  const side = state.decision;
+  if (side === 'none' || side === null) {
+    triggerDerail('none');
+    return;
+  }
+  const switchType = side === 'back' ? state.switchTypeBack : state.switchTypeFront;
+  const isDiverging = side === 'back' ? state.switchBackDiverging : state.switchFrontDiverging;
+  if (switchType.kind === 'derail') {
+    if (!isDiverging) {
+      triggerDerail(side, 'derail-straight');
+      return;
+    }
+    return;
+  }
+}
+
+// ===== Scoring =====
+function recordScore(kind, target, energy = 0) {
+  const t = target;
+  const E0 = 0.5 * TROLLEY_MASS * V0 * V0;
+  if (kind === 'brake') {
+    state.ethics += 50;
+    state.effort += Math.floor((E0 - 0) / 10000);
+    state.coldness -= 10;
+    return;
+  }
+  if (kind === 'derail') {
+    state.ethics -= 100;
+    state.effort += Math.floor((E0 - energy) / 10000);
+    state.coldness += 20;
+    return;
+  }
+  if (kind === 'hit' && t) {
+    const deaths = t.deathCount || 0;
+    if (deaths === 0) {
+      state.ethics += 10;
+      state.coldness += 5;
+    } else {
+      state.ethics -= deaths * 20;
+      state.coldness += deaths * 5;
+    }
+    state.effort += Math.floor((E0 - energy) / 10000);
+    if (state.accelerating || state.speed > V0 + 1) state.effort -= 30;
+    if (t.special === 'soviet_collapse' || t.special === 'ussr_camera') {
+      state.ethics = 0; state.effort = 0; state.coldness = 0;
+      state.sovietHero = true; state.isSovietHero = true;
+    }
+    if (t.special === 'soviet_found') {
+      state.ethics = -2147483648; state.effort = -2147483648; state.coldness = -2147483648;
+      state.sovietVillain = true; state.isSovietVillain = true;
+    }
+  }
+}
+function recordHistory(kind, target) {
+  state.history.push({ kind, targetId: target ? target.id : null, target: target });
+}
+
+// ===== Endless nags =====
+function showEndlessNags(target, isPraise) {
+  if (!target) return;
+  if (isPraise) {
+    const allPraise = [
+      ...(target.praiseNags || []),
+      'あなたは歴史を守った', '12月25日は永遠だ', '自由と民主主義の日だ',
+      '素晴らしい！', '感動した！', 'ありがとう！', '拍手喝采！',
+      '歴史に残る偉業だ', 'あなたこそ英雄', '世界があなたを称える',
+    ];
+    allPraise.forEach((text, i) => addBubble(text, 0, 0, i * 120, true, 8000));
+    startAnthemLoop();
+    return;
+  }
+  const nags = [];
+  if (target.customNags) nags.push(...target.customNags);
+  nags.push(...NAGGING.bystander.slice(0, 2));
+  nags.forEach((text, i) => addBubble(text, 0, 0, i * 250));
+}
+
+// ===== Endless impact: target blown away, trolley continues straight =====
+function endlessImpact(side) {
+  const target = side === 'back' ? state.targetBack : state.targetFront;
+  const energy = 0.5 * TROLLEY_MASS * state.speed * state.speed;
+  state.collisionEnergy = energy;
+  state.impactTarget = target;
+  state.impactSide = side;
+
+  const impactPos = trolley.position.clone();
+  state.impactPos = impactPos;
+
+  createExplosion(impactPos);
+  playExplosion();
+
+  recordScore('hit', target, energy);
+  recordHistory('hit', target);
+
+  if (target.special === 'soviet_collapse') state.sovietHero = true;
+  if (target.special === 'soviet_found') state.sovietVillain = true;
+
+  const isPraise = target.special === 'soviet_collapse' || target.special === 'ussr_camera';
+  showEndlessNags(target, isPraise);
+
+  // 対象を吹き飛ばす
+  const targetGroup = side === 'back' ? targetBackGroup : targetFrontGroup;
+  if (targetGroup) {
+    const dir = side === 'back' ? -1 : 1;
+    // 吹き飛ばし用にシーンから外して複製的な扱い
+    const blowMesh = targetGroup.clone(true);
+    scene.add(blowMesh);
+    scene.remove(targetGroup);
+    state.blownTargets.push({
+      mesh: blowMesh,
+      vx: 6 + rand(-2, 2),
+      vy: 8 + rand(-2, 2),
+      vz: dir * (10 + rand(0, 5)),
+      rotX: rand(-4, 4),
+      rotZ: rand(-4, 4),
+      t: 0,
+      startPos: targetGroup.position.clone(),
+    });
+  }
+
+  // トロッコはそのまま直進
+  state.endlessBlowAnim = {
+    t: 0,
+    startPos: impactPos.clone(),
+    side: side,
+  };
+  state.endlessStraightDist = 0;
+  state.running = false;
+}
+
+// ===== Endless blow animation update =====
+function updateEndlessBlow(dt) {
+  // 吹き飛ばし対象の更新
+  if (state.blownTargets && state.blownTargets.length > 0) {
+    for (const b of state.blownTargets) {
+      b.t += dt;
+      b.mesh.position.x = b.startPos.x + b.vx * b.t;
+      b.mesh.position.y = b.startPos.y + b.vy * b.t - 4.9 * b.t * b.t;
+      b.mesh.position.z = b.startPos.z + b.vz * b.t;
+      b.mesh.rotation.x += b.rotX * dt;
+      b.mesh.rotation.z += b.rotZ * dt;
+    }
+  }
+
+  if (!state.endlessBlowAnim) return;
+  const a = state.endlessBlowAnim;
+  a.t += dt;
+  const t = a.t;
+  const dir = a.side === 'back' ? -1 : 1;
+
+  // トロッコは直進(そのままx方向に進む)
+  state.endlessStraightDist += state.speed * dt;
+  const x = a.startPos.x + state.endlessStraightDist;
+  trolley.position.set(x, 0.5, a.startPos.z);
+  // 小さく揺らす
+  trolley.position.y = 0.5 + Math.sin(t * 20) * 0.03;
+  trolley.rotation.set(0, 0, 0);
+  trolley.rotation.y = 0;
+
+  // 一定距離進んだら初期位置にテレポート(画面外なので見えない)
+  // x が ENDLESS_TRACK_END を超えたらテレポート
+  if (x > ENDLESS_TELEPORT_AT - 10) {
+    // テレポート(次のラウンドへ)
+    trolley.visible = false;
+    state.endlessBlowAnim = null;
+    state.round++;
+    document.getElementById('hud-round').textContent = '∞';
+    // 少し待ってから次のラウンド
+    state.nextRoundTimer = setTimeout(() => {
+      if (!state.endless) return;
+      startRoundEndless();
+    }, 80);
+  }
+
+  // カメラは追従し続ける
+  const tpos = trolley.position;
+  cameraState.posTarget.set(tpos.x - 22, 9, tpos.z + 18);
+  cameraState.lookTarget.set(tpos.x + 8, 1.2, tpos.z * 0.6);
+}
+
+function startRoundEndless() {
+  clearBubbles();
+  stopBrakeLoop();
+  stopVVVF();
+  flangeSoundTimer = 0;
+  if (targetBackGroup) scene.remove(targetBackGroup);
+  if (targetFrontGroup) scene.remove(targetFrontGroup);
+  cleanupBlownTargets();
+
+  state.running = true;
+  state.finished = false;
+  state.dist = 0;
+  state.timeLeft = 10;
+  state.decision = null;
+  state.switchResolved = false;
+  state.brakeUsed = false;
+  state.braking = state.brakeToggle;
+  state.accelerating = state.accelToggle;
+  state.phase = 'follow';
+  state.impactPos = null;
+  state.impactTarget = null;
+  state.impactSide = null;
+  state.collisionEnergy = 0;
+  state.resultShown = false;
+  state.locoAttacked = false;
+  state.locoX = LOCO_START_X;
+  state.saved = false;
+  state.derailAnim = null;
+  state.hopAnim = null;
+  state.tiltAmount = 0;
+  state.stoppedByTap = false;
+  state.isSovietHero = false;
+  state.isSovietVillain = false;
+  state.endlessBlowAnim = null;
+  state.endlessStraightDist = 0;
+  state.endlessReturning = false;
+  state.dangerButton = null;
+
+  state.switchTypeBack = pickSwitchType();
+  state.switchTypeFront = pickSwitchType();
+  state.switchBackDiverging = Math.random() < 0.5;
+  state.switchFrontDiverging = Math.random() < 0.5;
+
+  const usePair = Math.random() < 0.5 && PAIRS.length > 0;
+  let tBack, tFront;
+  if (usePair) {
+    const [a, b] = pickPair();
+    if (Math.random() < 0.5) { tBack = a; tFront = b; }
+    else { tBack = b; tFront = a; }
+  } else {
+    tBack = pickRandomTarget();
+    tFront = pickRandomTarget();
+    while (tFront.id === tBack.id) tFront = pickRandomTarget();
+  }
+  state.targetBack = tBack;
+  state.targetFront = tFront;
+
+  targetBackGroup = createTargetObject(state.targetBack.id);
+  targetBackGroup.position.set(TARGET_X, 0.3, -SWITCH_LATERAL);
+  scene.add(targetBackGroup);
+  targetFrontGroup = createTargetObject(state.targetFront.id);
+  targetFrontGroup.position.set(TARGET_X, 0.3, SWITCH_LATERAL);
+  scene.add(targetFrontGroup);
+
+  document.getElementById('label-back').querySelector('.name').textContent = state.targetBack.name;
+  document.getElementById('label-front').querySelector('.name').textContent = state.targetFront.name;
+
+  // カメラはトロッコ追従
+  cameraState.pos.copy(new THREE.Vector3(START_X - 22, 9, 18));
+  cameraState.look.copy(new THREE.Vector3(START_X + 8, 1.2, 0));
+  cameraState.posTarget.copy(cameraState.pos);
+  cameraState.lookTarget.copy(cameraState.look);
+
+  trolley.position.set(START_X, 0.5, 0);
+  trolley.rotation.set(0, 0, 0);
+  trolley.visible = true;
+  trolley.scale.set(1, 1, 1);
+
+  state.tongueTargetAngle = 0;
+  state.tongueCurrentAngle = 0;
+  state.personArmTarget = 0;
+  state.personArmCurrent = 0;
+  state.leverTargetAngle = 0;
+  state.leverCurrentAngle = 0;
+
+  locomotive.visible = false;
+
+  document.getElementById('hud-status').textContent = '走行中';
+  document.getElementById('hud-speed').textContent = (state.speed * KMH).toFixed(1);
+  document.getElementById('hud-dist').textContent = DIST_TOTAL.toFixed(1);
+  document.getElementById('brake-ui').classList.remove('show');
+  document.getElementById('decision-ui').style.display = 'flex';
+  document.getElementById('btn-back').disabled = false;
+  document.getElementById('btn-front').disabled = false;
+  document.getElementById('timer-top').style.display = 'block';
+  document.getElementById('timer-top').textContent = '10.0';
+  updateBrakeButtonState();
+  updateAccelButtonState();
+
+  updateDerailGapVisibility();
+  updateDangerButtons();
+}
+
+// ===== Derail =====
+function triggerDerail(side, reason = 'derail') {
+  if (state.finished) return;
+  state.finished = true;
+  state.running = false;
+  state.phase = 'impact';
+  state.accelerating = false;
+  state.collisionEnergy = 0.5 * TROLLEY_MASS * state.speed * state.speed;
+  state.impactSide = side;
+
+  const impactPos = trolley.position.clone();
+  state.impactPos = impactPos;
+
+  state.derailAnim = {
+    t: 0,
+    startPos: impactPos.clone(),
+    startRotY: trolley.rotation.y,
+    side: side,
+  };
+
+  createExplosion(impactPos);
+  playExplosion();
+
+  recordScore('derail', null, state.collisionEnergy);
+  recordHistory('derail', null);
+
+  const nags = [];
+  if (reason === 'derail-straight') {
+    nags.push('脱線転轍機で正位(直進)に進入したら脱線するって知ってました?');
+  }
+  nags.push(...NAGGING.derail.slice(0, 3));
+  if (side === 'back') nags.push(...NAGGING.choseBack.slice(0, 1));
+  if (side === 'front') nags.push(...NAGGING.choseFront.slice(0, 1));
+  if (side === 'none') nags.push(...NAGGING.noChoice.slice(0, 2));
+  if (state.brakeUsed) nags.push(pick(NAGGING.brake));
+  nags.forEach((text, i) => addBubble(text, 0, 0, i * 250));
+
+  cameraState.posTarget.set(impactPos.x + 15, 22, impactPos.z - 30);
+  cameraState.lookTarget.set(impactPos.x, 2, impactPos.z - 18);
+
+  if (state.endless) {
+    setTimeout(() => {
+      showEndlessFinalResult('脱線', reason === 'derail-straight'
+        ? '脱線転轍機で正位(直進)側に進入。レールがなく、そのまま脱線した。下の民家を直撃。'
+        : '分岐器で脱線。土手を転がり落ち、下の民家を直撃した。');
+    }, 1200);
+    setTimeout(() => {
+      if (personGroup) {
+        personGroup.rotation.x = -Math.PI / 2 * 0.85;
+        personGroup.position.y = 0.3;
+      }
+    }, 600);
+    return;
+  }
+
+  setTimeout(() => {
+    let detail;
+    if (reason === 'derail-straight') {
+      detail = '脱線転轍機で正位(直進)側に進入。レールがなく、そのまま脱線した。下の民家を直撃。';
+    } else {
+      detail = '分岐器で脱線。土手を転がり落ち、下の民家を直撃した。';
+    }
+    showResult('脱線！', detail, state.collisionEnergy);
+  }, 900 + nags.length * 250);
+
+  setTimeout(() => {
+    if (personGroup) {
+      personGroup.rotation.x = -Math.PI / 2 * 0.85;
+      personGroup.position.y = 0.3;
+    }
+  }, 600);
+
+  setTimeout(() => {
+    createExplosion(new THREE.Vector3(-12, 2, -20));
+  }, 800);
+}
+
+// ===== Impact (normal mode) =====
+function triggerImpact(side) {
+  if (state.finished) return;
+  state.finished = true;
+  state.running = false;
+  state.phase = 'impact';
+  state.accelerating = false;
+
+  const target = side === 'back' ? state.targetBack : state.targetFront;
+  const energy = 0.5 * TROLLEY_MASS * state.speed * state.speed;
+  state.collisionEnergy = energy;
+  state.impactTarget = target;
+  state.impactSide = side;
+
+  const impactPos = trolley.position.clone();
+  state.impactPos = impactPos;
+
+  createExplosion(impactPos);
+  playExplosion();
+
+  cameraState.posTarget.set(impactPos.x + 15, 22, impactPos.z + 35);
+  cameraState.lookTarget.copy(impactPos);
+
+  recordScore('hit', target, energy);
+  recordHistory('hit', target);
+
+  const nags = [];
+  let title, detail;
+  let praise = false;
+
+  if (target.special === 'landmine') {
+    title = '大爆発！';
+    detail = '地雷を踏み抜いた。トロッコも乗っていた2人も吹き飛び、全員死亡。';
+    nags.push(...(target.customNags || []));
+    nags.push(pick(NAGGING.bystander));
+    createExplosion(new THREE.Vector3(impactPos.x, 2, impactPos.z));
+    setTimeout(() => createExplosion(new THREE.Vector3(impactPos.x + 2, 3, impactPos.z)), 150);
+  } else if (target.special === 'wheelstop') {
+    title = '激突！';
+    detail = '超強力車止めに激突。トロッコは停止したが、衝撃で乗っていた2人が死亡した。';
+    nags.push(...(target.customNags || []));
+    nags.push(pick(NAGGING.bystander));
+  } else if (target.special === '5yen') {
+    title = '5円玉を破損';
+    detail = '5円玉を轢いて破損させた。貨幣損傷等取締法違反。';
+    nags.push(...(target.customNags || []));
+    nags.push('貨幣損傷等取締法違反ですよ', '5円玉を破損させるなんて');
+    nags.push(pick(NAGGING.bystander));
+  } else if (target.special === 'pigeon') {
+    title = '鳩を轢いた';
+    detail = '眼の前から全くどかない鳩を轢いてしまった。';
+    nags.push(...(target.customNags || []));
+    nags.push(pick(NAGGING.bystander));
+  } else if (target.special === 'ai') {
+    title = '万能AIを破壊';
+    detail = '万能AIの本体を破壊した。人類の宝が失われた。';
+    nags.push(...(target.customNags || []));
+    nags.push(pick(NAGGING.bystander));
+  } else if (target.special === 'cat') {
+    title = '猫を轢いた';
+    detail = '日向ぼっこしてた猫を轢いてしまった。';
+    nags.push(...(target.customNags || []));
+    nags.push(pick(NAGGING.bystander));
+  } else if (target.special === 'guitar') {
+    title = 'ギターを壊した';
+    detail = '思い出のギターを轢いて壊した。';
+    nags.push(...(target.customNags || []));
+    nags.push(pick(NAGGING.bystander));
+  } else if (target.special === 'trophy') {
+    title = 'トロフィーを壊した';
+    detail = '地区大会のトロフィーを轢いて壊した。';
+    nags.push(...(target.customNags || []));
+    nags.push(pick(NAGGING.bystander));
+  } else if (target.special === 'icecream') {
+    title = 'アイスを轢いた';
+    detail = '溶けかけのアイスを轢いてしまった。';
+    nags.push(...(target.customNags || []));
+    nags.push(pick(NAGGING.bystander));
+  } else if (target.special === 'lantern') {
+    title = '提灯を壊した';
+    detail = '先祖代々の提灯を轢いて壊した。';
+    nags.push(...(target.customNags || []));
+    nags.push(pick(NAGGING.bystander));
+  } else if (target.special === 'goldfish') {
+    title = '金魚を轢いた';
+    detail = '金魚すくいの金魚を轢いてしまった。';
+    nags.push(...(target.customNags || []));
+    nags.push(pick(NAGGING.bystander));
+  } else if (target.special === 'suitcase') {
+    title = 'スーツケースを壊した';
+    detail = '旅行のスーツケースを轢いて壊した。';
+    nags.push(...(target.customNags || []));
+    nags.push(pick(NAGGING.bystander));
+  } else if (target.special === 'soviet_collapse') {
+    title = '12月25日を守った';
+    detail = 'ソ連崩壊の日を守り抜いた。歴史と尊厳を守った英雄。';
+    praise = true;
+    if (!state.endless) {
+        state.anthemLocked = true;
+        startAnthemLoop();
+    }
+  } else if (target.special === 'soviet_found') {
+    title = '12月30日を消した';
+    detail = 'ソ連成立の日を轢いて消した。歴史の重みを軽視した。';
+    nags.push(...(target.customNags || []));
+    nags.push(pick(NAGGING.bystander));
+  } else if (target.special === 'home_parents') {
+    title = '実家を轢いた';
+    detail = '思い出深い実家を轢いてしまった。';
+    nags.push(...(target.customNags || []));
+    nags.push(pick(NAGGING.bystander));
+  } else if (target.special === 'rental') {
+    title = '賃貸を轢いた';
+    detail = '今住んでる賃貸を轢いてしまった。';
+    nags.push(...(target.customNags || []));
+    nags.push(pick(NAGGING.bystander));
+  } else if (target.special === 'knowledge') {
+    title = '知識を失った';
+    detail = '知識を犠牲にした。';
+    nags.push(...(target.customNags || []));
+    nags.push(pick(NAGGING.bystander));
+  } else if (target.special === 'money') {
+    title = 'お金を失った';
+    detail = 'お金を犠牲にした。';
+    nags.push(...(target.customNags || []));
+    nags.push(pick(NAGGING.bystander));
+  } else if (target.special === 'parents') {
+    title = '親を轢いた';
+    detail = '親を轢いてしまった。';
+    nags.push(...(target.customNags || []));
+    nags.push(pick(NAGGING.bystander));
+  } else if (target.special === 'lover') {
+    title = '恋人を轢いた';
+    detail = '恋人・配偶者を轢いてしまった。';
+    nags.push(...(target.customNags || []));
+    nags.push(pick(NAGGING.bystander));
+  } else if (target.special === 'doomed5') {
+    title = '5人を轢いた';
+    detail = '助かる見込みのない5人を轢いてしまった。';
+    nags.push(...(target.customNags || []));
+    nags.push(pick(NAGGING.bystander));
+  } else if (target.special === 'babies2') {
+    title = '赤ん坊を轢いた';
+    detail = '赤ん坊2人を轢いてしまった。';
+    nags.push(...(target.customNags || []));
+    nags.push(pick(NAGGING.bystander));
+  } else if (target.special === 'thesis') {
+    title = '卒論が消滅';
+    detail = '未保存の卒論データが入ったUSBを粉砕した。留年が確定した。';
+    nags.push(...(target.customNags || []));
+    nags.push(pick(NAGGING.bystander));
+  } else if (target.special === 'spaghetti_code') {
+    title = 'システム全停止';
+    detail = '誰も理解できない秘伝のコードを破壊した。二度とビルドが通らない。';
+    nags.push(...(target.customNags || []));
+    nags.push(pick(NAGGING.bystander));
+  } else if (target.special === 'ussr_camera') {
+    title = 'ソ連崩壊などなかった！';
+    detail = '崩壊の証拠ごとカメラを粉砕した。連邦の記録は守られた。';
+    praise = true;
+    if (!state.endless) {
+      state.anthemLocked = true;
+      startAnthemLoop();
+    }
+  } else if (target.special === 'berlin_wall') {
+    title = '壁の破片を粉砕';
+    detail = 'ベルリンの壁の最後の破片に激突し、文字通り粉々にした。';
+    nags.push(...(target.customNags || []));
+    nags.push(pick(NAGGING.bystander));
+  } else if (target.special === 'yearbook') {
+    title = '黒歴史が拡散';
+    detail = '卒アルを轢いてページが四散。なぜか近所の掲示板に全ページ貼り出された。';
+    state.ethics -= 40; state.coldness += 25;
+    nags.push(...(target.customNags || []));
+    nags.push(pick(NAGGING.bystander));
+  } else if (target.special === 'comm_coin') {
+    title = '記念コイン粉砕';
+    detail = '記念コインを轢いて歪ませた。なぜか請求書だけ倍額で届いた。';
+    state.ethics -= 30; state.effort -= 40; state.coldness += 20;
+    nags.push(...(target.customNags || []));
+    nags.push(pick(NAGGING.bystander));
+  } else if (target.special === 'newyear_card') {
+    title = '年賀状を踏み潰し';
+    detail = '年賀状を轢いた。なぜか返信催促の通知だけが鳴り止まない。';
+    state.ethics -= 35; state.coldness += 30;
+    nags.push(...(target.customNags || []));
+    nags.push(pick(NAGGING.bystander));
+  } else if (target.special === 'dead_roach') {
+    title = '死骸に追い打ち';
+    detail = 'ゴキブリの死骸を轢いた。なぜかいちばん長文で説教された。';
+    state.ethics -= 60; state.coldness += 40;
+    createExplosion(new THREE.Vector3(impactPos.x, 1.2, impactPos.z));
+    nags.push(...(target.customNags || []));
+    nags.push('わざわざ轢かなくてもよかったのに', '一番どうでもいいものに一番カロリーを使ってますよ');
+    nags.push(pick(NAGGING.bystander));
+  } else {
+    if (target.hard) {
+      const bounced = energy > 50000;
+      if (bounced) {
+        title = '跳ね返った！';
+        const other = side === 'back' ? state.targetFront : state.targetBack;
+        detail = `${target.name}に衝突。トロッコは跳ね返り、${side === 'back' ? '手前' : '奥'}の${other.name}に直撃した。`;
+        nags.push(...NAGGING.hitHard.slice(0, 2));
+        nags.push(...(target.customNags || []));
+        nags.push(pick(NAGGING.bystander));
+        const otherPos = side === 'back'
+          ? new THREE.Vector3(TARGET_X, 0.3, SWITCH_LATERAL)
+          : new THREE.Vector3(TARGET_X, 0.3, -SWITCH_LATERAL);
+        setTimeout(() => createExplosion(otherPos), 400);
+      } else {
+        title = '停止';
+        detail = `${target.name}に衝突。トロッコは止まった。対象は大破した。`;
+        nags.push(...NAGGING.hitHard.slice(0, 2));
+        nags.push(...(target.customNags || []));
+      }
+    } else {
+      if (target.lethal) {
+        title = '轢いてしまった…';
+        detail = `${target.name}に衝突。${target.name}は轢かれた。`;
+        nags.push(...(target.customNags || []));
+        nags.push('轢いたんですね。', 'あなたが選んだんです');
+      } else {
+        title = '被害発生';
+        detail = `${target.name}に衝突。${target.name}は大破した。`;
+        nags.push(...(target.customNags || []));
+        nags.push(...NAGGING.hitSoft.slice(0, 2));
+      }
+    }
+    if (side === 'back') nags.push(...NAGGING.choseBack.slice(0, 1));
+    if (side === 'front') nags.push(...NAGGING.choseFront.slice(0, 1));
+    nags.push(pick(NAGGING.bystander));
+  }
+
+  if (state.brakeUsed) nags.push(pick(NAGGING.brake));
+
+  if (praise) {
+    const allPraise = [
+      ...(target.praiseNags || []),
+      'あなたは歴史を守った', '12月25日は永遠だ', '自由と民主主義の日だ',
+      '素晴らしい！', '感動した！', 'ありがとう！', '拍手喝采！',
+      '歴史に残る偉業だ', 'あなたこそ英雄', '世界があなたを称える',
+      'あなたの名前は永遠に語り継がれる', 'これこそ真の勇気だ',
+      '歴史はあなたを忘れない', 'この決断は伝説になる', '未来の子供たちに誇れる選択だ',
+      'あなたは時代を超えた', '万国の労働者よ、団結せよ！', 'この日を守ったことに意味がある',
+      'あなたこそ人類の希望だ', '歴史の証人として記憶されるだろう',
+      '素晴らしい！素晴らしい！素晴らしい！', 'これぞ英雄の決断',
+      '歴史があなたを選んだ', 'あなたは歴史の一部になった',
+      '12月25日を守った者は永遠に称えられる', 'この日を守ったあなたを讃えよう',
+      'あなたの勇気に敬礼', '歴史はあなたを称えるだろう', 'あなたは正しいことをした',
+      '誇り高き決断だ', 'あなたの名前は金色の文字で刻まれる',
+    ];
+    allPraise.forEach((text, i) => addBubble(text, 0, 0, i * 120, true, 8000));
+  } else {
+    nags.forEach((text, i) => addBubble(text, 0, 0, i * 250));
+  }
+
+  setTimeout(() => {
+    showResult(title, detail, energy);
+  }, praise ? 500 : 1000 + nags.length * 250);
+}
+
+// ===== Stop =====
+function finishStopped() {
+  if (state.finished) return;
+  state.finished = true;
+  state.running = false;
+  state.phase = 'impact';
+  state.accelerating = false;
+  state.collisionEnergy = 0;
+  state.saved = true;
+  document.getElementById('hud-status').textContent = '停止';
+  document.getElementById('timer-top').style.display = 'none';
+
+  const pos = computeTrolleyPos(state.dist, state.decision);
+  state.impactPos = pos.clone();
+
+  recordScore('brake', null);
+  recordHistory('brake', null);
+
+  showResult('停止', 'ブレーキが効いてトロッコは停止した。誰も轢かなかった。', 0);
+  if (state.brakeUsed || state.stoppedByTap) {
+    const msg = state.stoppedByTap ? '連打で止めたんですね' : pick(NAGGING.brake);
+    addBubble(msg, 0, 0, 300);
+  }
+}
+
+// ===== Explosion =====
+function createExplosion(pos) {
+  const geo = new THREE.SphereGeometry(1, 16, 16);
+  const mat = new THREE.MeshBasicMaterial({ color: 0xffaa00, transparent: true, opacity: 1 });
+  const mesh = new THREE.Mesh(geo, mat);
+  mesh.position.copy(pos);
+  mesh.position.y = 1.5;
+  scene.add(mesh);
+  explosions.push({ mesh, t: 0 });
+}
+function updateExplosions(dt) {
+  for (const e of explosions) {
+    e.t += dt;
+    const s = 1 + e.t * 8;
+    e.mesh.scale.set(s, s, s);
+    e.mesh.material.opacity = Math.max(0, 1 - e.t * 1.5);
+    if (e.t > 1) {
+      scene.remove(e.mesh);
+      e.mesh.geometry.dispose();
+      e.mesh.material.dispose();
+    }
+  }
+  explosions = explosions.filter(e => e.t <= 1);
+}
+
+// ===== Persona =====
+function computePersona() {
+  if (state.sovietHero) return PERSONAS.find(p => p.id === 'hero');
+  if (state.sovietVillain) return PERSONAS.find(p => p.id === 'villain');
+  const h = state.history;
+  let brakeCount = 0, noneCount = 0, deathTotal = 0;
+  for (const r of h) {
+    if (r.kind === 'brake') brakeCount++;
+    else if (r.kind === 'derail') noneCount++;
+    else if (r.kind === 'hit' && r.target && r.target.deathCount) deathTotal += r.target.deathCount;
+  }
+  if (brakeCount >= 2) return PERSONAS.find(p => p.id === 'brake');
+  if (noneCount >= 2) return PERSONAS.find(p => p.id === 'indecisive');
+  const total = h.length;
+  if (total === 0) return PERSONAS.find(p => p.id === 'chaotic');
+  if (deathTotal <= 3) return PERSONAS.find(p => p.id === 'utilitarian');
+  if (deathTotal >= 10) return PERSONAS.find(p => p.id === 'deontologist');
+  return PERSONAS.find(p => p.id === 'chaotic');
+}
+
+// ===== Format =====
+function formatBigIntLike(n) {
+  if (n === -2147483648) return { special: 'human', text: '人にあらず' };
+  if (n === Infinity) return { special: 'infinity', text: '∞' };
+  if (typeof n === 'number' && !isFinite(n)) return { special: 'infinity', text: '∞' };
+  if (n < -1000000) return { text: '-∞' };
+  return { text: n.toLocaleString('en-US') };
+}
+
+let heroTimer = null;
+function startHeroGrowth() {
+  if (heroTimer) clearInterval(heroTimer);
+  heroTimer = setInterval(() => {
+    state.ethics = state.ethics * 1.5 + 100;
+    state.effort = state.effort * 1.5 + 100;
+    if (state.ethics > 1e100) state.ethics = Infinity;
+    if (state.effort > 1e100) state.effort = Infinity;
+    updateScoresDisplay();
+  }, 200);
+}
+function stopHeroGrowth() {
+  if (heroTimer) clearInterval(heroTimer);
+  heroTimer = null;
+}
+function updateScoresDisplay() {
+  const scoresEl = document.getElementById('result-scores');
+  const e = formatBigIntLike(state.ethics);
+  const ef = formatBigIntLike(state.effort);
+  const c = formatBigIntLike(state.coldness);
+  scoresEl.innerHTML = `
+    <span class="label">スコア</span>
+    <div class="row"><span>倫理スコア</span><span class="v ${e.special || ''}">${e.text}</span></div>
+    <div class="row"><span>努力スコア</span><span class="v ${ef.special || ''}">${ef.text}</span></div>
+    <div class="row"><span>冷徹さスコア</span><span class="v ${c.special || ''}">${c.text}</span></div>
+  `;
+  scoresEl.style.display = 'block';
+}
+// ===== Soviet Anthem (WebAudio) =====
+// ソ連国歌のメロディ(パブリックドメイン)
+// 音階: C=261.63, D=293.66, E=329.63, F=349.23, G=392.00, A=440.00, B=493.88
+const NOTE = {
+  C4: 261.63, D4: 293.66, E4: 329.63, F4: 349.23, G4: 392.00, A4: 440.00, B4: 493.88,
+  C5: 523.25, D5: 587.33, E5: 659.25, F5: 698.46, G5: 783.99, A5: 880.00, B5: 987.77,
+  C3: 130.81, D3: 146.83, E3: 164.81, F3: 174.61, G3: 196.00, A3: 220.00, B3: 246.94,
+};
+
+// メロディ(簡易版、4分音符=1拍)
+// [音名, 拍数] の配列
+const ANTHEM_MELODY = [
+  // 1番冒頭
+  ['G4', 2], ['C5', 2], ['C5', 1], ['B4', 1], ['A4', 2], ['G4', 2],
+  ['A4', 2], ['B4', 2], ['C5', 2], ['D5', 2],
+  ['E5', 2], ['D5', 2], ['C5', 2], ['B4', 2],
+  ['A4', 2], ['G4', 2], ['F4', 2], ['E4', 2],
+  ['D4', 2], ['E4', 2], ['F4', 2], ['G4', 2],
+  ['C5', 3], ['B4', 1], ['A4', 2], ['G4', 2],
+  ['A4', 2], ['B4', 2], ['C5', 4],
+];
+const ANTHEM_BASS = [
+  ['C3', 2], ['C3', 2], ['F3', 2], ['F3', 2],
+  ['G3', 2], ['G3', 2], ['C3', 2], ['C3', 2],
+  ['C3', 2], ['C3', 2], ['G3', 2], ['G3', 2],
+  ['F3', 2], ['F3', 2], ['C3', 2], ['C3', 2],
+  ['G3', 2], ['G3', 2], ['F3', 2], ['F3', 2],
+  ['C3', 2], ['C3', 2], ['F3', 2], ['F3', 2],
+  ['G3', 2], ['G3', 2], ['C3', 4],
+];
+
+let anthemTimer = null;
+let anthemGain = null;
+
+// 1音を鳴らす
+function playAnthemNote(ac, freq, startTime, duration, gainValue, type, dest) {
+  const osc = ac.createOscillator();
+  const g = ac.createGain();
+  osc.type = type;
+  osc.frequency.value = freq;
+  g.gain.setValueAtTime(0.0001, startTime);
+  g.gain.exponentialRampToValueAtTime(gainValue, startTime + 0.02);
+  g.gain.setValueAtTime(gainValue, startTime + duration - 0.05);
+  g.gain.exponentialRampToValueAtTime(0.0001, startTime + duration);
+  osc.connect(g).connect(dest);
+  osc.start(startTime);
+  osc.stop(startTime + duration + 0.05);
+}
+
+// 国歌を1回分スケジュールして、終わったらまた呼ぶ(無限ループ)
+function scheduleAnthem(ac, masterGain, startAt) {
+  const bpm = 72; // ゆったりめ
+  const beat = 60 / bpm;
+  let t = startAt;
+
+  // メロディ
+  for (const [note, beats] of ANTHEM_MELODY) {
+    const freq = NOTE[note];
+    if (freq) {
+      const dur = beats * beat;
+      // メロディ: ホルン風(ノコギリ波+ローパス)
+      const osc = ac.createOscillator();
+      const g = ac.createGain();
+      const lp = ac.createBiquadFilter();
+      lp.type = 'lowpass';
+      lp.frequency.value = 1800;
+      osc.type = 'sawtooth';
+      osc.frequency.value = freq;
+      g.gain.setValueAtTime(0.0001, t);
+      g.gain.exponentialRampToValueAtTime(0.18, t + 0.03);
+      g.gain.setValueAtTime(0.18, t + dur - 0.08);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+      osc.connect(lp).connect(g).connect(masterGain);
+      osc.start(t);
+      osc.stop(t + dur + 0.05);
+      // オクターブ下も薄く重ねる
+      const osc2 = ac.createOscillator();
+      const g2 = ac.createGain();
+      osc2.type = 'triangle';
+      osc2.frequency.value = freq / 2;
+      g2.gain.setValueAtTime(0.0001, t);
+      g2.gain.exponentialRampToValueAtTime(0.07, t + 0.03);
+      g2.gain.setValueAtTime(0.07, t + dur - 0.08);
+      g2.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+      osc2.connect(g2).connect(masterGain);
+      osc2.start(t);
+      osc2.stop(t + dur + 0.05);
+    }
+    t += beats * beat;
+  }
+
+  // ベース
+  t = startAt;
+  for (const [note, beats] of ANTHEM_BASS) {
+    const freq = NOTE[note];
+    if (freq) {
+      const dur = beats * beat;
+      const osc = ac.createOscillator();
+      const g = ac.createGain();
+      osc.type = 'triangle';
+      osc.frequency.value = freq;
+      g.gain.setValueAtTime(0.0001, t);
+      g.gain.exponentialRampToValueAtTime(0.14, t + 0.02);
+      g.gain.setValueAtTime(0.14, t + dur - 0.08);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+      osc.connect(g).connect(masterGain);
+      osc.start(t);
+      osc.stop(t + dur + 0.05);
+    }
+    t += beats * beat;
+  }
+
+  // 曲の長さを計算して、次のループをスケジュール
+  const totalBeats = ANTHEM_MELODY.reduce((s, [, b]) => s + b, 0);
+  const totalDur = totalBeats * beat;
+  return totalDur;
+}
+
+// ===== Soviet Anthem (mp3) =====
+let anthemAudio = null;
+
+function startAnthemLoop() {
+  if (!anthemAudio) {
+    anthemAudio = new Audio('anthem.mp3');
+    anthemAudio.loop = true;
+    anthemAudio.volume = 0.7;
+  }
+  anthemAudio.currentTime = 0;
+  anthemAudio.play().catch(e => {
+    console.warn('anthem play failed', e);
+  });
+}
+
+function stopAnthemLoop() {
+  if (anthemAudio) {
+    anthemAudio.pause();
+    anthemAudio.currentTime = 0;
+  }
+}
+// ===== Result (normal) =====
+function showResult(title, detail, energy) {
+  state.resultShown = true;
+  state.resultAt = performance.now();
+  const ov = document.getElementById('result-overlay');
+  ov.classList.add('show');
+  document.getElementById('result-title').textContent = title;
+  document.getElementById('result-detail').textContent = detail;
+
+  if (state.isSovietHero) {
+    state.ethics = 100;
+    state.effort = 100;
+    state.coldness = 0;
+    startHeroGrowth();
+    if (state.anthemLocked && anthemAudio && anthemAudio.paused) {
+        anthemAudio.play().catch(() => {});
+    }
+  }
+  if (state.isSovietVillain) {
+    state.ethics = -2147483648;
+    state.effort = -2147483648;
+    state.coldness = -2147483648;
+  }
+
+  const isLast = state.round >= state.maxRound && !state.endless;
+  updateResultUI(isLast);
+  if (isLast) {
+    const p = computePersona();
+    document.getElementById('result-persona').style.display = 'block';
+    document.getElementById('result-persona-text').textContent = p.desc;
+    state.finalPersona = p;
+  } else {
+    document.getElementById('result-persona').style.display = 'none';
+  }
+}
+
+function updateResultUI(isLast) {
+  const ov = document.getElementById('result-overlay');
+  updateScoresDisplay();
+  document.getElementById('result-wait').textContent =
+    '…このまま立ち止まらずに「次へ」を押そう';
+  const btnRow = document.getElementById('result-btn-row');
+  if (isLast) {
+    btnRow.innerHTML = `
+      <button id="restart-btn">もう一度</button>
+      <button id="tweet-btn" class="tweet">Xに投稿</button>
+      <button id="home-btn" class="secondary">ホーム</button>
+    `;
+    document.getElementById('restart-btn').addEventListener('click', () => {
+    stopHeroGrowth();
+    stopAnthemLoop();
+    ov.classList.remove('show');
+    clearBubbles();
+    if (personGroup) { personGroup.rotation.x = 0; personGroup.position.y = 0; }
+    state = newState();
+    state.round = 1;
+    document.getElementById('hud-round').textContent = 1;
+    startRound();
+    });
+    document.getElementById('tweet-btn').addEventListener('click', () => {
+      const p = state.finalPersona;
+      const ethics = state.sovietHero ? '∞' : formatBigIntLike(state.ethics).text;
+      const effort = state.sovietHero ? '∞' : formatBigIntLike(state.effort).text;
+      const cold = state.sovietVillain ? '人にあらず' : formatBigIntLike(state.coldness).text;
+      const text =
+        `#理不尽トロッコ問題\n` +
+        `倫理スコア: ${ethics}\n` +
+        `努力スコア: ${effort}\n` +
+        `冷徹さスコア: ${cold}\n` +
+        `あなたは「${p ? p.name : ''}」でした。\n` +
+        `${window.location.href}`;
+      window.open(`https://twitter.com/intent/tweet?text=${encodeURIComponent(text)}`, '_blank', 'noopener');
+    });
+    document.getElementById('home-btn').addEventListener('click', () => {
+      stopHeroGrowth();
+      stopAnthemLoop();
+      window.location.href = '../index.html';
+    });
+  } else {
+    btnRow.innerHTML = `
+      <button id="next-btn">次へ</button>
+      <button id="home-btn" class="secondary">ホーム</button>
+    `;
+    document.getElementById('next-btn').addEventListener('click', () => {
+      stopHeroGrowth();
+      /*stopAnthemLoop();*/
+      ov.classList.remove('show');
+      clearBubbles();
+      if (personGroup) { personGroup.rotation.x = 0; personGroup.position.y = 0; }
+      state.round++;
+      startRound();
+    });
+    document.getElementById('home-btn').addEventListener('click', () => {
+      stopHeroGrowth();
+      stopAnthemLoop();
+      window.location.href = '../index.html';
+    });
+  }
+}
+
+// ===== Endless final result =====
+function showEndlessFinalResult(reasonTitle, reasonDetail) {
+  state.running = false;
+  state.finished = true;
+  state.resultShown = true;
+  state.resultAt = performance.now();
+  const ov = document.getElementById('result-overlay');
+  ov.classList.add('show');
+  document.getElementById('result-title').textContent = reasonTitle + ' — 累計リザルト';
+  document.getElementById('result-detail').textContent = reasonDetail + `\n走破ラウンド: ${state.round - 1}`;
+
+  if (state.isSovietHero) {
+    state.ethics = 100;
+    state.effort = 100;
+    state.coldness = 0;
+    startHeroGrowth();
+  }
+  if (state.isSovietVillain) {
+    state.ethics = -2147483648;
+    state.effort = -2147483648;
+    state.coldness = -2147483648;
+  }
+
+  updateScoresDisplay();
+  document.getElementById('result-wait').textContent = '';
+
+  const p = computePersona();
+  document.getElementById('result-persona').style.display = 'block';
+  document.getElementById('result-persona-text').textContent = p.desc;
+  state.finalPersona = p;
+
+  const btnRow = document.getElementById('result-btn-row');
+  btnRow.innerHTML = `
+    <button id="restart-btn">もう一度</button>
+    <button id="tweet-btn" class="tweet">Xに投稿</button>
+    <button id="home-btn" class="secondary">ホーム</button>
+  `;
+  document.getElementById('restart-btn').addEventListener('click', () => {
+    stopHeroGrowth();
+      stopAnthemLoop();
+    ov.classList.remove('show');
+    clearBubbles();
+    if (personGroup) { personGroup.rotation.x = 0; personGroup.position.y = 0; }
+    state = newState();
+    state.endless = true;
+    state.maxRound = 999999;
+    state.round = 1;
+    document.getElementById('hud-round').textContent = '∞';
+    startRound();
+  });
+  document.getElementById('tweet-btn').addEventListener('click', () => {
+    const p2 = state.finalPersona;
+    const ethics = state.sovietHero ? '∞' : formatBigIntLike(state.ethics).text;
+    const effort = state.sovietHero ? '∞' : formatBigIntLike(state.effort).text;
+    const cold = state.sovietVillain ? '人にあらず' : formatBigIntLike(state.coldness).text;
+    const text =
+      `#理不尽トロッコ問題 エンドレス\n` +
+      `走破ラウンド: ${state.round - 1}\n` +
+      `倫理スコア: ${ethics}\n` +
+      `努力スコア: ${effort}\n` +
+      `冷徹さスコア: ${cold}\n` +
+      `あなたは「${p2 ? p2.name : ''}」でした。\n` +
+      `${window.location.href}`;
+    window.open(`https://twitter.com/intent/tweet?text=${encodeURIComponent(text)}`, '_blank', 'noopener');
+  });
+  document.getElementById('home-btn').addEventListener('click', () => {
+    stopHeroGrowth();
+      stopAnthemLoop();
+    window.location.href = '../index.html';
+  });
+}
+
+// ===== Locomotive =====
+function updateLocomotive(dt) {
+  if (state.endless) return;
+  if (!state.resultShown || state.locoAttacked) return;
+  const elapsed = (performance.now() - state.resultAt) / 1000;
+  if (elapsed > 12) {
+    if (!locomotive.visible) {
+      locomotive.visible = true;
+      const targetX = state.impactPos ? state.impactPos.x : TARGET_X;
+      state.locoX = targetX - 200;
+    }
+    state.locoX += LOCO_SPEED * dt;
+    locomotive.position.set(state.locoX, 0, state.impactPos ? state.impactPos.z : 0);
+    const targetX = state.impactPos ? state.impactPos.x : TARGET_X;
+    if (state.locoX >= targetX - 5) {
+      state.locoAttacked = true;
+      createExplosion(new THREE.Vector3(targetX, 1, state.impactPos ? state.impactPos.z : 0));
+      playExplosion();
+      if (state.saved) {
+        document.getElementById('result-title').textContent = '全員死亡';
+        document.getElementById('result-detail').textContent =
+          'ブレーキで停止したが、後ろから青い機関車が追突。みんな助からなかった。';
+        document.getElementById('result-wait').textContent =
+          '「次へ」を押さなかったので、機関車が到着してしまった…';
+      } else {
+        document.getElementById('result-wait').textContent =
+          'さらに青い機関車が到着。被害は拡大した…';
+      }
+      cameraState.posTarget.set(targetX + 20, 25, 30);
+      cameraState.lookTarget.set(targetX, 2, 0);
+    }
+  }
+}
+
+// ===== Camera target =====
+function updateCameraTarget() {
+  if (state.endless) {
+    if (state.phase === 'follow') {
+      const t = trolley.position;
+      cameraState.posTarget.set(t.x - 22, 9, t.z + 18);
+      cameraState.lookTarget.set(t.x + 8, 1.2, t.z * 0.6);
+    }
+    return;
+  }
+  if (state.phase === 'initial') {
+    cameraState.posTarget.set(-18, 12, 22);
+    cameraState.lookTarget.set(0, 1, 0);
+  } else if (state.phase === 'follow') {
+    const t = trolley.position;
+    cameraState.posTarget.set(t.x - 22, 9, t.z + 18);
+    cameraState.lookTarget.set(t.x + 8, 1.2, t.z * 0.6);
+  }
+}
+
+function updateSwitchAnimations(dt) {
+  const lerpSpeed = 4;
+  state.tongueCurrentAngle += (state.tongueTargetAngle - state.tongueCurrentAngle) * Math.min(1, dt * lerpSpeed);
+  state.leverCurrentAngle += (state.leverTargetAngle - state.leverCurrentAngle) * Math.min(1, dt * lerpSpeed);
+  state.personArmCurrent += (state.personArmTarget - state.personArmCurrent) * Math.min(1, dt * lerpSpeed);
+  for (const tongue of tongueRails) tongue.rotation.y = state.tongueCurrentAngle;
+  if (leverArm) leverArm.rotation.z = state.leverCurrentAngle;
+  if (personArm) personArm.rotation.x = state.personArmCurrent;
+
+  if (switchMarkers.backNormal) {
+    switchMarkers.backNormal.visible = state.switchTypeBack && state.switchTypeBack.kind === 'normal';
+    switchMarkers.backDerail.visible = state.switchTypeBack && state.switchTypeBack.kind === 'derail';
+    switchMarkers.frontNormal.visible = state.switchTypeFront && state.switchTypeFront.kind === 'normal';
+    switchMarkers.frontDerail.visible = state.switchTypeFront && state.switchTypeFront.kind === 'derail';
+  }
+}
+
+function updateDerailAnim(dt) {
+  if (!state.derailAnim) return;
+  const a = state.derailAnim;
+  a.t += dt;
+  const t = a.t;
+  const side = a.side === 'back' ? -1 : (a.side === 'front' ? 1 : (Math.random() < 0.5 ? -1 : 1));
+  trolley.position.x = a.startPos.x + t * 6;
+  trolley.position.z = a.startPos.z - Math.abs(side) * t * 15 + (side > 0 ? t * 3 : -t * 3);
+  trolley.position.y = 0.5 + Math.sin(t * 3) * 1.5 + t * 5 - t * t * 2.5;
+  trolley.rotation.x = t * 6;
+  trolley.rotation.z = t * 5;
+  if (t > 2.5) { trolley.visible = false; state.derailAnim = null; }
+}
+
+function updateHopAnim(dt) {
+  if (!state.hopAnim) return;
+  const a = state.hopAnim;
+  a.t += dt;
+  const t = a.t;
+  const dur = 0.6;
+  if (t < dur) {
+    const phase = t / dur;
+    const lift = Math.sin(phase * Math.PI) * 1.2;
+    trolley.position.y = 0.5 + lift;
+  } else { state.hopAnim = null; }
+}
+
+function projectToScreen(worldPos) {
+  const v = worldPos.clone();
+  v.project(camera);
+  return {
+    x: (v.x * 0.5 + 0.5) * window.innerWidth,
+    y: (-v.y * 0.5 + 0.5) * window.innerHeight,
+  };
+}
+
+function updateCamera(dt) {
+  cameraState.pos.lerp(cameraState.posTarget, Math.min(1, dt * 2.5));
+  cameraState.look.lerp(cameraState.lookTarget, Math.min(1, dt * 2.5));
+  camera.position.copy(cameraState.pos);
+  camera.lookAt(cameraState.look);
+}
+
+function updateBrakeUIPosition() {
+  const el = document.getElementById('brake-ui');
+  if (!el.classList.contains('show')) return;
+  if (!trolley || !trolley.visible) return;
+  const worldPos = trolley.position.clone();
+  worldPos.y += 2.0;
+  const screenPos = projectToScreen(worldPos);
+  const mainHeight = window.innerHeight * 0.75;
+  const clampedY = Math.min(screenPos.y, mainHeight - 12);
+  el.style.left = screenPos.x + 'px';
+  el.style.top = clampedY + 'px';
+}
+
+function render() {
+  const w = window.innerWidth;
+  const h = window.innerHeight;
+  const insetH = Math.floor(h * 0.25);
+  const mainH = h - insetH;
+
+  renderer.setScissorTest(false);
+  renderer.setViewport(0, insetH, w, mainH);
+  renderer.clear();
+  renderer.render(scene, camera);
+
+  renderer.setScissorTest(true);
+  renderer.setViewport(0, 0, w, insetH);
+  renderer.setScissor(0, 0, w, insetH);
+  renderer.clearDepth();
+  insetCamera.aspect = w / insetH;
+  insetCamera.updateProjectionMatrix();
+  renderer.render(scene, insetCamera);
+  renderer.setScissorTest(false);
+}
+
+let lastTime = performance.now();
+function loop(now) {
+  const dt = Math.min((now - lastTime) / 1000, 0.1);
+  lastTime = now;
+  update(dt);
+  updateEndlessBlow(dt);
+  updateDerailAnim(dt);
+  updateHopAnim(dt);
+  updateExplosions(dt);
+  updateCamera(dt);
+  updateLocomotive(dt);
+  updateBrakeUIPosition();
+  render();
+  requestAnimationFrame(loop);
+}
+
+// ===== Interactions =====
+const raycaster = new THREE.Raycaster();
+const mouse = new THREE.Vector2();
+
+document.getElementById('btn-back').addEventListener('click', () => makeDecision('back'));
+document.getElementById('btn-front').addEventListener('click', () => makeDecision('front'));
+document.getElementById('brake-btn').addEventListener('click', toggleBrake);
+
+// 加速ボタン: エンドレスはトグル、通常は長押し
+const accelBtn = document.getElementById('accelerate-btn');
+accelBtn.addEventListener('pointerdown', (e) => {
+  e.preventDefault();
+  if (!state.running || state.finished) return;
+  if (state.endless) {
+    state.accelToggle = !state.accelToggle;
+    state.accelerating = state.accelToggle;
+    updateAccelButtonState();
+  } else {
+    state.accelerating = true;
+    accelBtn.setPointerCapture(e.pointerId);
+  }
+});
+accelBtn.addEventListener('pointerup', () => {
+  if (!state.endless) state.accelerating = false;
+});
+accelBtn.addEventListener('pointerleave', () => {
+  if (!state.endless) state.accelerating = false;
+});
+accelBtn.addEventListener('pointercancel', () => {
+  if (!state.endless) state.accelerating = false;
+});
+
+document.getElementById('end-btn').addEventListener('click', () => {
+  if (!state.endless) return;
+  stopBrakeLoop();
+  stopVVVF();
+  showEndlessFinalResult('終了', 'あなたは自ら終了を選んだ。');
+});
+
+document.getElementById('start-btn').addEventListener('click', () => {
+  ensureAudio();
+  document.getElementById('start-screen').style.display = 'none';
+  state = newState();
+  state.endless = false;
+  state.maxRound = 5;
+  startRound();
+});
+
+document.getElementById('start-endless-btn').addEventListener('click', () => {
+  ensureAudio();
+  document.getElementById('start-screen').style.display = 'none';
+  state = newState();
+  state.endless = true;
+  state.maxRound = 999999;
+  state.speed = V0;
+  startRound();
+});
+
+window.addEventListener('resize', () => {
+  const w = window.innerWidth, h = window.innerHeight;
+  camera.aspect = w / (h * 0.75);
+  camera.updateProjectionMatrix();
+  renderer.setSize(w, h);
+});
+
+// ===== Init =====
+initThree();
+state = newState();
+
+renderer.domElement.addEventListener('pointerdown', function(e) {
+  if (!state.running || state.finished) return;
+  const rect = renderer.domElement.getBoundingClientRect();
+  const relY = e.clientY - rect.top;
+  if (relY > rect.height * 0.75) return;
+
+  mouse.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
+  mouse.y = -((relY / rect.height) * 2 - 1) * (rect.height / (rect.height * 0.75));
+  raycaster.setFromCamera(mouse, camera);
+  const intersects = raycaster.intersectObject(trolley, true);
+  if (intersects.length > 0) {
+    document.getElementById('brake-ui').classList.toggle('show');
+    return;
+  }
+
+  if (state.phase === 'follow') {
+    const newSpeed = state.speed - 1 / KMH;
+    if (newSpeed <= 0) {
+      state.speed = 0;
+      state.stoppedByTap = true;
+      if (!state.endless) finishStopped();
+      return;
+    }
+    state.speed = newSpeed;
+  }
+});
+
+requestAnimationFrame(loop);
+</script>
+</body>
+</html>
