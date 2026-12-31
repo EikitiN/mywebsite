@@ -244,6 +244,8 @@ div.code pre{
     overflow-x: auto;
     white-space: pre;
     scrollbar-color: #555 #1a1a1a;
+    max-height: 50vh;
+    overflow-y: auto;
 }
 div.code div.button{
     width: 100%;
