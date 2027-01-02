@@ -1,0 +1,14 @@
+table{
+    border-collapse: collapse;
+    table-layout: fixed;
+}
+th, td{
+    padding: 2px 16px;
+    border: solid #1a1a1a 1px;
+}
+table .right{
+    text-align: right;
+}
+table .hilight{
+    background-color: #cdcdcd;
+}
