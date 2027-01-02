@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <script async src="https://www.googletagmanager.com/gtm.js?id=GTM-5H5H7H3T"></script>
+    <script>
+        window.dataLayer = window.dataLayer || [];
+        function gtag(){dataLayer.push(arguments);}
+        gtag('js', new Date());
+    </script>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <link rel="icon" type="image/png" href="/mywebsite/root-files/favicon.png">
+    <link rel="stylesheet" href="/mywebsite/css/style.css">
+    <link rel="stylesheet" href="css/substyle.css">
+    <link rel="apple-touch-icon" href="/mywebsite/root-files/favicon.png">
+    <meta name="robots" content="noindex">
+    <meta property="og:prefix" content="og: https://ogp.me/ns#">
+    <meta property="og:type" content="website">
+    <meta property="og:image" content="https://eikitin.github.io/mywebsite/root-files/placeholder-image.png">
+    <meta property="og:site_name" content="えいきちのウェブサイト">
+    <meta name="twitter:card" content="summary_large_image">
+    <meta name="twitter:site" content="@ussdr_uesdr">
+
+    <meta property="og:url" content="https://eikitin.github.io/mywebsite/lab/3_siberia-mute/">
+    <meta property="og:description" content="Xで相手をシベリア送りにしてミュートする">
+    <meta property="og:title" content="Xのシベリア送りミュート">
+    <title></title>
+    <script type="application/json" id="page-meta">
+        {
+            "summary": "Xで相手をシベリア送りにしてミュートする",
+            "category": "技術開発・研究",
+            "tags": ["技術", "開発", "研究", "technology", "lab", "モデル", "X"],
+            "created": "2027/01/02",
+            "top-title": "Xのシベリア送り<wbr>ミュート",
+            "back-category": "../"
+        }
+    </script>
+</head>
+<body>
+    <div id="header-container"></div>
+    <div class="main" id="main">
+        <h2>注意</h2>
+        <p>Xの利用規約上、アカウントの凍結などの可能性は低いですが、ないとも言い切れない機能です。<strong>自己責任</strong>で行ってください</p>
+        <h3>ダウンロード</h3>
+        <button type="button" id="openModalBtn" class="dl-btn">ダウンロードする</button>
+        <dialog id="confirmDialog" class="confirm-dialog">
+            <p>本ファイルのダウンロードおよび利用は<strong>自己責任</strong>で行ってください。よろしいですか？</p>
+            <div class="dialog-actions">
+                <button type="button" id="cancelBtn">キャンセル</button>
+                <a href="siberia-mute.zip" download="siberia-mute.zip" id="agreeDownloadBtn" class="dl-btn">同意してダウンロード</a>
+            </div>
+        </dialog>
+        <h3>利用方法</h3>
+        <p>解凍し、内部の<code>siberia-mute</code>フォルダごとPC内の好きな場所に設置します。</p>
+        <p>お使いのブラウザに合わせて操作をしてください。</p>
+        <a herf="#chrome">Chrome</a>
+        <h4 id="chrome">Chrome</h4>
+        <p><a href="chrome://extensions/">拡張機能</a>にアクセスし、右上のデベロッパーモードをONにしてください。</p>
+        <p>「パッケージ化されていない拡張機能を読み込む」から、さっき設置した<code>siberia-mute</code>フォルダーを選択します</p>
+        <p>他のブラウザはお待ちください</p>
+    </div>
+    <div id="footer-container"></div>
+
+    <script src="/mywebsite/JavaScript/AllPages.js"></script>
+    <script>
+        const dialog = document.getElementById('confirmDialog');
+        const openBtn = document.getElementById('openModalBtn');
+        const cancelBtn = document.getElementById('cancelBtn');
+        const agreeBtn = document.getElementById('agreeDownloadBtn');
+
+        openBtn.addEventListener('click', () => {
+        dialog.showModal();
+        });
+
+        cancelBtn.addEventListener('click', () => {
+        dialog.close();
+        });
+
+        agreeBtn.addEventListener('click', () => {
+        dialog.close();
+        });
+    </script>
+</body>
+</html>

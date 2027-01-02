@@ -1,0 +1,11 @@
+{
+  "manifest_version": 3,
+  "name": "☭シベリア送り（Xワンクリックミュート）",
+  "version": "1.0",
+  "content_scripts": [
+    {
+      "matches": ["https://x.com/*", "https://twitter.com/*", "http://localhost:8888/*"],
+      "js": ["content.js"]
+    }
+  ]
+}
