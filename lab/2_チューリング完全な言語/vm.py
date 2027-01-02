@@ -4,7 +4,7 @@
 
 from dataclasses import dataclass, field
 from typing import Any
-
+import sys
 
 # ===== エラー定義 =====
 
@@ -118,6 +118,7 @@ class VM:
         while not self.halted and 0 <= self.pc < len(self.code):
             self.current_pc_for_error = self.pc
             elem = self.code[self.pc]
+            print(f"[DEBUG] pc={self.pc} elem={elem!r} stack={self.stack}", file=sys.stderr)
             self.pc += 1
             try:
                 if isinstance(elem, tuple):
@@ -292,7 +293,7 @@ def op_or(vm, arg=None):
 def op_not(vm, arg=None):
     a = vm.pop("stalin", "not")
     vm.push(1 if not a else 0)
-
+'''
 def op_jmp(vm, arg=None):
     addr = vm.pop("stalin", "jmp")
     if not isinstance(addr, int) or addr < 0 or addr >= len(vm.code):
@@ -314,9 +315,33 @@ def op_jnz(vm, arg=None):
         raise VMError("stalin", f"jnz先が範囲外: {addr}")
     if cond != 0:
         vm.pc = addr
+'''
+def op_jmp(vm, arg=None):
+    addr = vm.pop("stalin", "jmp")
+    if not isinstance(addr, int) or addr < 0 or addr > len(vm.code):
+        raise VMError("stalin", f"jmp先が範囲外: {addr}")
+    vm.pc = addr
+
+def op_jz(vm, arg=None):
+    cond = vm.pop("stalin", "jz")
+    addr = vm.pop("stalin", "jz")
+    if not isinstance(addr, int) or addr < 0 or addr > len(vm.code):
+        raise VMError("stalin", f"jz先が範囲外: {addr}")
+    if cond == 0:
+        vm.pc = addr
+
+def op_jnz(vm, arg=None):
+    cond = vm.pop("stalin", "jnz")
+    addr = vm.pop("stalin", "jnz")
+    if not isinstance(addr, int) or addr < 0 or addr > len(vm.code):
+        raise VMError("stalin", f"jnz先が範囲外: {addr}")
+    if cond != 0:
+        vm.pc = addr
 
 def op_call(vm, arg=None):
+    print(f"[DEBUG] call: stack={vm.stack}", file=sys.stderr)
     addr = vm.pop("stalin", "call")
+    print(f"[DEBUG] call after pop: stack={vm.stack}, addr={addr}", file=sys.stderr)
     if not isinstance(addr, int) or addr < 0 or addr >= len(vm.code):
         raise VMError("stalin", f"call先が範囲外: {addr}")
     frame = Frame(return_pc=vm.pc)
@@ -391,11 +416,17 @@ def op_store(vm, arg=None):
     vm.set_var(name, val)
 '''
 def op_store(vm, arg=None):
-    """store : スタックから変数名と値を pop して代入"""
-    name = vm.pop("khrushchev", "store")
+    print(f"[DEBUG] store before: stack={vm.stack}, arg={arg!r}", file=sys.stderr)
+    """store : スタックから変数名と値を pop して代入。
+    arg があれば変数名として使う（("store", "x") の形）。"""
+    if arg is None:
+        name = vm.pop("khrushchev", "store")
+    else:
+        name = arg
     if not isinstance(name, str):
         raise VMError("khrushchev", f"変数名が文字列でない: {name!r}")
     val = vm.pop("khrushchev", "store")
+    print(f"[DEBUG] store after: name={name!r}, val={val!r}, stack={vm.stack}", file=sys.stderr)
     vm.set_var(name, val)
 
 def op_alloc(vm, arg=None):
@@ -627,24 +658,26 @@ def op_push_imm(vm, arg=None):
     vm.push(arg)
 
 def op_push_str(vm, arg=None):
+    print(f"[DEBUG] push_str before: stack={vm.stack}, arg={arg!r}", file=sys.stderr)
     vm.push(arg)
+    print(f"[DEBUG] push_str after: stack={vm.stack}", file=sys.stderr)
 
 '''
 def op_load_imm(vm, arg=None):
     """変数名を即値で受け取る load"""
     vm.push(vm.get_var(arg))
-'''
 def op_load(vm, arg=None):
     name = vm.pop("khrushchev", "load")
     if not isinstance(name, str):
         raise VMError("khrushchev", f"変数名が文字列でない: {name!r}")
     vm.push(vm.get_var(name))
-
+'''
+'''
 def op_store_imm(vm, arg=None):
     """変数名を即値で受け取る store（値はスタックトップ）"""
     val = vm.pop("khrushchev", "store")
     vm.set_var(arg, val)
-
+'''
 # ===== 命令ディスパッチ表 =====
 
 OPS = {

@@ -9,10 +9,12 @@ from lexer import Token, tokenize, LexError
 
 YEAR_TABLE = {
     # レーニン（1922-1924, 3年）
+    #基礎
     ("lenin", 1): "[",
     ("lenin", 2): "(",   # NOP的
     ("lenin", 3): "]",
     # スターリン（1924-1953, 30年）
+    #基礎、基本演算独裁
     ("stalin", 1): ")",  # NOP的
     ("stalin", 2): ">",
     ("stalin", 3): "<",
@@ -44,8 +46,10 @@ YEAR_TABLE = {
     ("stalin", 29): "ret",
     ("stalin", 30): "nop",
     # マレンコフ（1953, 1年）
+    #スターリン時代の終わり→区切り→nop
     ("malenkov", 1): "nop",
     # フルシチョフ（1953-1964, 12年）
+    #メモリ管理や会報など、雪どけ
     ("khrushchev", 1): "push",   # NOP的（リテラルはパーサが直接埋める）
     ("khrushchev", 2): "pop",
     ("khrushchev", 3): "load",
@@ -59,6 +63,7 @@ YEAR_TABLE = {
     ("khrushchev", 11): "len",
     ("khrushchev", 12): "concat",
     # ブレジネフ（1964-1982, 19年）
+    #I/O, 配列, 型, 官僚の地位固定化
     ("brezhnev", 1): "slice",
     ("brezhnev", 2): "index",
     ("brezhnev", 3): "open",
@@ -79,13 +84,16 @@ YEAR_TABLE = {
     ("brezhnev", 18): "aset",
     ("brezhnev", 19): "alen",
     # アンドロポフ（1982-1984, 3年）
+    #元KBG議員→情報入力(収集)
     ("andropov", 1): "env",
     ("andropov", 2): "args",
     ("andropov", 3): "stdin",
     # チェルネンコ（1984-1985, 2年）
+    #葬儀外交(出力)と崩壊に進む(エラー)
     ("chernenko", 1): "stdout",
     ("chernenko", 2): "stderr",
     # ゴルバチョフ（1985-1991, 7年）
+    #崩壊→エラー処理、新思考外交、崩壊それ自体
     ("gorbachev", 1): "catch",
     ("gorbachev", 2): "throw",
     ("gorbachev", 3): "try",
